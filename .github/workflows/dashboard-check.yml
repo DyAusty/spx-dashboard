@@ -1,0 +1,31 @@
+name: Dashboard checks
+on:
+  push:
+    branches: [Main]
+    paths: ['index.html', 'data/flows.json', '.github/workflows/dashboard-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import json, math
+          from pathlib import Path
+          html=Path('index.html').read_text()
+          Path('check.js').write_text(html.split('<script>',1)[1].split('</script>',1)[0])
+          rows=json.loads(Path('data/flows.json').read_text())['rows']
+          assert rows
+          dates=[r['date'] for r in rows]
+          assert dates==sorted(set(dates))
+          for r in rows:
+              for k in ('gamma','charm','vanna'):
+                  v=r[k]
+                  if v is not None:
+                      assert math.isfinite(v)
+                      assert r[k+'_low']<=v<=r[k+'_high']
+          PY
+          node --check check.js
