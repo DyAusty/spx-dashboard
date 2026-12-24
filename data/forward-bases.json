@@ -1,0 +1,695 @@
+{
+  "schema_version": 1,
+  "kind": "spx_public_forward_aggregates",
+  "bases": [
+    {
+      "date": "2026-11-23",
+      "forward": {
+        "as_of": "2026-11-23T22:00:00+00:00",
+        "component_labels": {
+          "charm_time_only": "Charm: time-only change to target",
+          "expiry_unwind": "One-time base hedge unwind at settlement boundary",
+          "gamma_price_only": "Gamma: finite price-only shock at as-of",
+          "interaction": "Joint survivor residual after three isolated shocks",
+          "joint_surviving": "Joint repricing of surviving positions",
+          "total_joint": "Joint surviving plus expiry unwind",
+          "vanna_iv_only": "Vanna: finite IV-only shock at as-of"
+        },
+        "coverage": {
+          "modeled_expired_count": 0,
+          "modeled_fraction_supplied_rows": 0.91541079241614,
+          "modeled_row_count": 3766,
+          "modeled_surviving_count": 3766,
+          "status": "partial",
+          "supplied_row_count": 4114,
+          "unmodeled_abs_signed_qty": 3353,
+          "unmodeled_reasons": {
+            "missing_or_invalid_base_iv": 1,
+            "missing_settlement": 347
+          },
+          "unmodeled_row_count": 348,
+          "unmodeled_unknown_qty": 15369
+        },
+        "data_basis": "archive_proxy",
+        "directional_action": "NO TRADE",
+        "elapsed_seconds": 664200,
+        "full_components": {
+          "charm_time_only": null,
+          "expiry_unwind": null,
+          "gamma_price_only": null,
+          "interaction": null,
+          "joint_surviving": null,
+          "total_joint": null,
+          "vanna_iv_only": null
+        },
+        "kind": "spx_forward_scenario",
+        "modeled_components": {
+          "charm_time_only": {
+            "center_usd": -22524336.557983678,
+            "high_usd": 3538437851.183216,
+            "low_usd": -3583486524.299184,
+            "unknown_radius_usd": 3560962187.7412
+          },
+          "expiry_unwind": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          },
+          "gamma_price_only": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          },
+          "interaction": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          },
+          "joint_surviving": {
+            "center_usd": -22524336.557983678,
+            "high_usd": 3538437851.183216,
+            "low_usd": -3583486524.299184,
+            "unknown_radius_usd": 3560962187.7412
+          },
+          "total_joint": {
+            "center_usd": -22524336.557983678,
+            "high_usd": 3538437851.183216,
+            "low_usd": -3583486524.299184,
+            "unknown_radius_usd": 3560962187.7412
+          },
+          "vanna_iv_only": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          }
+        },
+        "scenario": {
+          "hypothetical": true,
+          "iv_mode": "parallel_additive_decimal_shift_invalid_survivors_excluded",
+          "iv_shift_pp": 0,
+          "spot_change_pct": 0,
+          "spot_ref": 7237.9,
+          "target_spot": 7237.9
+        },
+        "schema_version": 1,
+        "scope": {
+          "bounds": "conditional unknown-side ambiguity on modeled rows, not confidence intervals",
+          "component_basis": "finite isolated shocks, joint and residual; independent ranges not additive",
+          "excluded": "SPXW, initial inventory, future positions and missing-model rows",
+          "inventory": "NBBO aggressor proxy; zero initial book; actual dealer inventory unverified",
+          "iv_basis": "valid same-session IV; date-level provenance only",
+          "root": "SPX",
+          "settlement": "verified standard monthly AM boundary; not SOQ publication",
+          "sign": "positive modeled underlying BUY; negative SELL; not a price forecast",
+          "spot_basis": "last observed at or before 16:00 New York (archive); synthetic reference for fixture"
+        },
+        "target": "2026-12-01T14:30:00+00:00",
+        "units": {
+          "elapsed": "actual seconds",
+          "hedge_flow": "USD SPX-equivalent notional",
+          "iv_shift": "volatility percentage points; decimal IV += shift/100",
+          "quantity": "contracts",
+          "spot": "SPX index points"
+        },
+        "visibility": "public_aggregate"
+      },
+      "expiry": {
+        "as_of": "2026-11-23T22:00:00+00:00",
+        "buckets": [
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 2468784858.6458626,
+              "high_usd": 28405642371.157684,
+              "low_usd": -23468072653.86596,
+              "unknown_radius_usd": 25936857512.51182
+            },
+            "modeled_rows": 675,
+            "settlement": "2026-12-18T14:30:00+00:00",
+            "supplied_rows": 676,
+            "unmodeled_reasons": {
+              "missing_or_invalid_base_iv": 1
+            },
+            "unmodeled_rows": 1
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": -2225031279.46609,
+            "modeled_base_hedge_release": {
+              "center_usd": -2225031279.46609,
+              "high_usd": 12102406651.388836,
+              "low_usd": -16552469210.321018,
+              "unknown_radius_usd": 14327437930.854927
+            },
+            "modeled_rows": 596,
+            "settlement": "2027-01-15T14:30:00+00:00",
+            "supplied_rows": 596,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 140923275.79930916,
+            "modeled_base_hedge_release": {
+              "center_usd": 140923275.79930916,
+              "high_usd": 6507401015.55649,
+              "low_usd": -6225554463.957872,
+              "unknown_radius_usd": 6366477739.757181
+            },
+            "modeled_rows": 436,
+            "settlement": "2027-02-19T14:30:00+00:00",
+            "supplied_rows": 436,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 52511043.293477,
+            "modeled_base_hedge_release": {
+              "center_usd": 52511043.293477,
+              "high_usd": 7353966203.8243065,
+              "low_usd": -7248944117.237352,
+              "unknown_radius_usd": 7301455160.530829
+            },
+            "modeled_rows": 379,
+            "settlement": "2027-03-19T13:30:00+00:00",
+            "supplied_rows": 379,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 172222270.64831656,
+            "modeled_base_hedge_release": {
+              "center_usd": 172222270.64831656,
+              "high_usd": 3429139119.7231984,
+              "low_usd": -3084694578.4265656,
+              "unknown_radius_usd": 3256916849.074882
+            },
+            "modeled_rows": 218,
+            "settlement": "2027-04-16T13:30:00+00:00",
+            "supplied_rows": 218,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 1243790087.5625925,
+            "modeled_base_hedge_release": {
+              "center_usd": 1243790087.5625925,
+              "high_usd": 3332976437.9469113,
+              "low_usd": -845396262.8217263,
+              "unknown_radius_usd": 2089186350.3843188
+            },
+            "modeled_rows": 212,
+            "settlement": "2027-05-21T13:30:00+00:00",
+            "supplied_rows": 212,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": -772124415.1829084,
+            "modeled_base_hedge_release": {
+              "center_usd": -772124415.1829084,
+              "high_usd": 3676593499.720412,
+              "low_usd": -5220842330.086228,
+              "unknown_radius_usd": 4448717914.90332
+            },
+            "modeled_rows": 248,
+            "settlement": "2027-06-17T13:30:00+00:00",
+            "supplied_rows": 248,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 91429546.39759499,
+            "modeled_base_hedge_release": {
+              "center_usd": 91429546.39759499,
+              "high_usd": 928964793.8848345,
+              "low_usd": -746105701.0896444,
+              "unknown_radius_usd": 837535247.4872395
+            },
+            "modeled_rows": 192,
+            "settlement": "2027-07-16T13:30:00+00:00",
+            "supplied_rows": 192,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 389885885.5575353,
+            "modeled_base_hedge_release": {
+              "center_usd": 389885885.5575353,
+              "high_usd": 1084724191.3720849,
+              "low_usd": -304952420.2570143,
+              "unknown_radius_usd": 694838305.8145496
+            },
+            "modeled_rows": 141,
+            "settlement": "2027-08-20T13:30:00+00:00",
+            "supplied_rows": 141,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 133503153.19135018,
+            "modeled_base_hedge_release": {
+              "center_usd": 133503153.19135018,
+              "high_usd": 1840815694.8634706,
+              "low_usd": -1573809388.48077,
+              "unknown_radius_usd": 1707312541.6721203
+            },
+            "modeled_rows": 187,
+            "settlement": "2027-09-17T13:30:00+00:00",
+            "supplied_rows": 187,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 22038747.0345212,
+            "modeled_base_hedge_release": {
+              "center_usd": 22038747.0345212,
+              "high_usd": 268590802.2163478,
+              "low_usd": -224513308.1473054,
+              "unknown_radius_usd": 246552055.1818266
+            },
+            "modeled_rows": 149,
+            "settlement": "2027-10-15T13:30:00+00:00",
+            "supplied_rows": 149,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": -76851151.53026347,
+            "modeled_base_hedge_release": {
+              "center_usd": -76851151.53026347,
+              "high_usd": 1051960109.6996479,
+              "low_usd": -1205662412.7601748,
+              "unknown_radius_usd": 1128811261.2299113
+            },
+            "modeled_rows": 169,
+            "settlement": "2027-11-19T14:30:00+00:00",
+            "supplied_rows": 169,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          },
+          {
+            "coverage_status": "complete_supplied_rows",
+            "full_release_usd": 330871226.9680911,
+            "modeled_base_hedge_release": {
+              "center_usd": 330871226.9680911,
+              "high_usd": 5919619371.054507,
+              "low_usd": -5257876917.118325,
+              "unknown_radius_usd": 5588748144.086416
+            },
+            "modeled_rows": 164,
+            "settlement": "2027-12-17T14:30:00+00:00",
+            "supplied_rows": 164,
+            "unmodeled_reasons": {},
+            "unmodeled_rows": 0
+          }
+        ],
+        "directional_action": "NO TRADE",
+        "interpretation": "base hedge release by expiry if positions stay open; not actual settlement orders or timing",
+        "kind": "spx_expiry_base_hedge_release_schedule",
+        "schema_version": 1,
+        "scope": "standard SPX only, inferred positions, zero initial inventory",
+        "spot_ref": 7237.9,
+        "supplied_rows": 4114,
+        "unit": "USD SPX-equivalent notional, positive BUY / negative SELL",
+        "unknown_bounds": "conditional unknown side on modeled supplied rows, not confidence intervals",
+        "unmapped_abs_signed_qty": 3353,
+        "unmapped_settlement_rows": 347,
+        "unmapped_unknown_qty": 15364,
+        "visibility": "public_aggregate"
+      }
+    },
+    {
+      "date": "2026-11-24",
+      "forward": {
+        "as_of": "2026-11-24T22:00:00+00:00",
+        "component_labels": {
+          "charm_time_only": "Charm: time-only change to target",
+          "expiry_unwind": "One-time base hedge unwind at settlement boundary",
+          "gamma_price_only": "Gamma: finite price-only shock at as-of",
+          "interaction": "Joint survivor residual after three isolated shocks",
+          "joint_surviving": "Joint repricing of surviving positions",
+          "total_joint": "Joint surviving plus expiry unwind",
+          "vanna_iv_only": "Vanna: finite IV-only shock at as-of"
+        },
+        "coverage": {
+          "modeled_expired_count": 0,
+          "modeled_fraction_supplied_rows": 0.6695104611009547,
+          "modeled_row_count": 3296,
+          "modeled_surviving_count": 3296,
+          "status": "partial",
+          "supplied_row_count": 4923,
+          "unmodeled_abs_signed_qty": 13825,
+          "unmodeled_reasons": {
+            "missing_or_invalid_base_iv": 1,
+            "missing_settlement": 447,
+            "stale_iv": 1179
+          },
+          "unmodeled_row_count": 1627,
+          "unmodeled_unknown_qty": 67139
+        },
+        "data_basis": "archive_proxy",
+        "directional_action": "NO TRADE",
+        "elapsed_seconds": 577800,
+        "full_components": {
+          "charm_time_only": null,
+          "expiry_unwind": null,
+          "gamma_price_only": null,
+          "interaction": null,
+          "joint_surviving": null,
+          "total_joint": null,
+          "vanna_iv_only": null
+        },
+        "kind": "spx_forward_scenario",
+        "modeled_components": {
+          "charm_time_only": {
+            "center_usd": 284520382.0667208,
+            "high_usd": 5744935818.696061,
+            "low_usd": -5175895054.562619,
+            "unknown_radius_usd": 5460415436.62934
+          },
+          "expiry_unwind": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          },
+          "gamma_price_only": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          },
+          "interaction": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          },
+          "joint_surviving": {
+            "center_usd": 284520382.0667208,
+            "high_usd": 5744935818.696061,
+            "low_usd": -5175895054.562619,
+            "unknown_radius_usd": 5460415436.62934
+          },
+          "total_joint": {
+            "center_usd": 284520382.0667208,
+            "high_usd": 5744935818.696061,
+            "low_usd": -5175895054.562619,
+            "unknown_radius_usd": 5460415436.62934
+          },
+          "vanna_iv_only": {
+            "center_usd": 0,
+            "high_usd": 0,
+            "low_usd": 0,
+            "unknown_radius_usd": 0
+          }
+        },
+        "scenario": {
+          "hypothetical": true,
+          "iv_mode": "parallel_additive_decimal_shift_invalid_survivors_excluded",
+          "iv_shift_pp": 0,
+          "spot_change_pct": 0,
+          "spot_ref": 7202.45,
+          "target_spot": 7202.45
+        },
+        "schema_version": 1,
+        "scope": {
+          "bounds": "conditional unknown-side ambiguity on modeled rows, not confidence intervals",
+          "component_basis": "finite isolated shocks, joint and residual; independent ranges not additive",
+          "excluded": "SPXW, initial inventory, future positions and missing-model rows",
+          "inventory": "NBBO aggressor proxy; zero initial book; actual dealer inventory unverified",
+          "iv_basis": "valid same-session IV; date-level provenance only",
+          "root": "SPX",
+          "settlement": "verified standard monthly AM boundary; not SOQ publication",
+          "sign": "positive modeled underlying BUY; negative SELL; not a price forecast",
+          "spot_basis": "last observed at or before 16:00 New York (archive); synthetic reference for fixture"
+        },
+        "target": "2026-12-01T14:30:00+00:00",
+        "units": {
+          "elapsed": "actual seconds",
+          "hedge_flow": "USD SPX-equivalent notional",
+          "iv_shift": "volatility percentage points; decimal IV += shift/100",
+          "quantity": "contracts",
+          "spot": "SPX index points"
+        },
+        "visibility": "public_aggregate"
+      },
+      "expiry": {
+        "as_of": "2026-11-24T22:00:00+00:00",
+        "buckets": [
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 8963510925.711529,
+              "high_usd": 58885433654.759125,
+              "low_usd": -40958411803.33606,
+              "unknown_radius_usd": 49921922729.04759
+            },
+            "modeled_rows": 599,
+            "settlement": "2026-12-18T14:30:00+00:00",
+            "supplied_rows": 750,
+            "unmodeled_reasons": {
+              "missing_or_invalid_base_iv": 1,
+              "stale_iv": 150
+            },
+            "unmodeled_rows": 151
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": -1259076023.91947,
+              "high_usd": 23977571247.992752,
+              "low_usd": -26495723295.831696,
+              "unknown_radius_usd": 25236647271.912224
+            },
+            "modeled_rows": 524,
+            "settlement": "2027-01-15T14:30:00+00:00",
+            "supplied_rows": 708,
+            "unmodeled_reasons": {
+              "stale_iv": 184
+            },
+            "unmodeled_rows": 184
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 1548602862.2770844,
+              "high_usd": 11560466647.033194,
+              "low_usd": -8463260922.479025,
+              "unknown_radius_usd": 10011863784.75611
+            },
+            "modeled_rows": 384,
+            "settlement": "2027-02-19T14:30:00+00:00",
+            "supplied_rows": 554,
+            "unmodeled_reasons": {
+              "stale_iv": 170
+            },
+            "unmodeled_rows": 170
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 1492413298.000874,
+              "high_usd": 13429176734.432291,
+              "low_usd": -10444350138.430544,
+              "unknown_radius_usd": 11936763436.431417
+            },
+            "modeled_rows": 346,
+            "settlement": "2027-03-19T13:30:00+00:00",
+            "supplied_rows": 470,
+            "unmodeled_reasons": {
+              "stale_iv": 124
+            },
+            "unmodeled_rows": 124
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 2728198927.9694567,
+              "high_usd": 8693612438.719095,
+              "low_usd": -3237214582.780182,
+              "unknown_radius_usd": 5965413510.749639
+            },
+            "modeled_rows": 181,
+            "settlement": "2027-04-16T13:30:00+00:00",
+            "supplied_rows": 251,
+            "unmodeled_reasons": {
+              "stale_iv": 70
+            },
+            "unmodeled_rows": 70
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 1171053754.3799055,
+              "high_usd": 4609709204.168059,
+              "low_usd": -2267601695.408249,
+              "unknown_radius_usd": 3438655449.788154
+            },
+            "modeled_rows": 174,
+            "settlement": "2027-05-21T13:30:00+00:00",
+            "supplied_rows": 246,
+            "unmodeled_reasons": {
+              "stale_iv": 72
+            },
+            "unmodeled_rows": 72
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": -1435914085.9254057,
+              "high_usd": 5453719386.85585,
+              "low_usd": -8325547558.706661,
+              "unknown_radius_usd": 6889633472.781256
+            },
+            "modeled_rows": 255,
+            "settlement": "2027-06-17T13:30:00+00:00",
+            "supplied_rows": 296,
+            "unmodeled_reasons": {
+              "stale_iv": 41
+            },
+            "unmodeled_rows": 41
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 83170666.18065307,
+              "high_usd": 1336862587.5638297,
+              "low_usd": -1170521255.2025235,
+              "unknown_radius_usd": 1253691921.3831766
+            },
+            "modeled_rows": 145,
+            "settlement": "2027-07-16T13:30:00+00:00",
+            "supplied_rows": 221,
+            "unmodeled_reasons": {
+              "stale_iv": 76
+            },
+            "unmodeled_rows": 76
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 9830547.28150797,
+              "high_usd": 691828053.8390386,
+              "low_usd": -672166959.2760227,
+              "unknown_radius_usd": 681997506.5575306
+            },
+            "modeled_rows": 116,
+            "settlement": "2027-08-20T13:30:00+00:00",
+            "supplied_rows": 187,
+            "unmodeled_reasons": {
+              "stale_iv": 71
+            },
+            "unmodeled_rows": 71
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": -50928405.92012746,
+              "high_usd": 4546453862.690264,
+              "low_usd": -4648310674.5305195,
+              "unknown_radius_usd": 4597382268.610392
+            },
+            "modeled_rows": 152,
+            "settlement": "2027-09-17T13:30:00+00:00",
+            "supplied_rows": 218,
+            "unmodeled_reasons": {
+              "stale_iv": 66
+            },
+            "unmodeled_rows": 66
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": -25340160.557409164,
+              "high_usd": 513256773.66109526,
+              "low_usd": -563937094.7759136,
+              "unknown_radius_usd": 538596934.2185044
+            },
+            "modeled_rows": 130,
+            "settlement": "2027-10-15T13:30:00+00:00",
+            "supplied_rows": 192,
+            "unmodeled_reasons": {
+              "stale_iv": 62
+            },
+            "unmodeled_rows": 62
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 1113361325.5006979,
+              "high_usd": 3392065604.7091208,
+              "low_usd": -1165342953.7077253,
+              "unknown_radius_usd": 2278704279.208423
+            },
+            "modeled_rows": 147,
+            "settlement": "2027-11-19T14:30:00+00:00",
+            "supplied_rows": 202,
+            "unmodeled_reasons": {
+              "stale_iv": 55
+            },
+            "unmodeled_rows": 55
+          },
+          {
+            "coverage_status": "partial",
+            "full_release_usd": null,
+            "modeled_base_hedge_release": {
+              "center_usd": 97883089.79443154,
+              "high_usd": 8788888397.815342,
+              "low_usd": -8593122218.226479,
+              "unknown_radius_usd": 8691005308.02091
+            },
+            "modeled_rows": 143,
+            "settlement": "2027-12-17T14:30:00+00:00",
+            "supplied_rows": 181,
+            "unmodeled_reasons": {
+              "stale_iv": 38
+            },
+            "unmodeled_rows": 38
+          }
+        ],
+        "directional_action": "NO TRADE",
+        "interpretation": "base hedge release by expiry if positions stay open; not actual settlement orders or timing",
+        "kind": "spx_expiry_base_hedge_release_schedule",
+        "schema_version": 1,
+        "scope": "standard SPX only, inferred positions, zero initial inventory",
+        "spot_ref": 7202.45,
+        "supplied_rows": 4923,
+        "unit": "USD SPX-equivalent notional, positive BUY / negative SELL",
+        "unknown_bounds": "conditional unknown side on modeled supplied rows, not confidence intervals",
+        "unmapped_abs_signed_qty": 4809,
+        "unmapped_settlement_rows": 447,
+        "unmapped_unknown_qty": 20211,
+        "visibility": "public_aggregate"
+      }
+    }
+  ],
+  "source_scope": "verified historical standard SPX proxy; known-at not independently verified"
+}

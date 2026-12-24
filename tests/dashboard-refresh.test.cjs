@@ -9,15 +9,15 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function setup(){
-  const nodes=Object.fromEntries(['#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+function setup(publicData){
+  const nodes=Object.fromEntries(['#base-date','#base-status','#greek-chart','#greek-caption','#detail-research',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
-    addEventListener(ev,fn){this[ev]=fn}
+    addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
   }]));
   let resolve,reject;
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no});
-  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:()=>pending};
+  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
@@ -398,4 +398,24 @@ test('future expiry chart local JSON shows signed centers, uncertainty and absen
  for(const b of bad){await load(b);assert.match(n['#expiry-source'].textContent,/rejected/);assert.equal(n['#expiry-chart'].innerHTML,'');}
  n['#expiry-paste'].value=JSON.stringify(expiryFixture);n['#expiry-load-paste'].click();assert.match(n['#expiry-source'].textContent,/LOCAL PRIVATE/);assert.equal(n['#expiry-paste'].value,'');
  n['#expiry-clear'].click();assert.equal(n['#expiry-chart'].innerHTML,'');
+});
+
+test('direct GitHub aggregate loading, free base date selection and isolated tabs',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ const x=setup(b);await x.ok(data);const n=x.nodes;
+ assert.equal(n['#base-date'].value,b.bases.at(-1).date);assert.equal(n['#base-date'].options.length,new Set([...data.rows.map(x=>x.date),...b.bases.map(x=>x.date)]).size);
+ assert.match(n['#expiry-source'].textContent,new RegExp('GITHUB AGGREGATE.*'+b.bases.at(-1).date));
+ assert.equal((n['#expiry-chart'].innerHTML.match(/<rect/g)||[]).length,b.bases.at(-1).expiry.buckets.filter(x=>x.modeled_rows>0).length);
+ assert.match(n['#forward-source'].textContent,/GITHUB AGGREGATE/);
+ assert.match(n['#greek-caption'].textContent,new RegExp(b.bases.at(-1).date));
+ n['#base-date'].value=b.bases[0].date;n['#base-date'].change();
+ assert.match(n['#expiry-source'].textContent,new RegExp(b.bases[0].date));assert.match(n['#greek-caption'].textContent,new RegExp(b.bases[0].date));
+ n['#base-date'].value='2099-12-31';n['#base-date'].change();
+ assert.match(n['#expiry-source'].textContent,/No reconstructed/);assert.equal(n['#expiry-chart'].innerHTML,'');
+ assert.equal(n['#greek-chart'].innerHTML,'');
+ assert.equal(n['#panel-flow'].hidden,false);n['#tab-vix'].click();assert.equal(n['#panel-flow'].hidden,true);assert.equal(n['#panel-vix'].hidden,false);
+ n['#tab-flow'].click();assert.equal(n['#panel-flow'].hidden,false);
+ b.bases[0].expiry.raw=['forbidden'];
+ const invalid=setup(b);await invalid.ok(data);assert.match(invalid.nodes['#base-status'].textContent,/unavailable/);
+ assert.equal(invalid.nodes['#expiry-chart'].innerHTML,'');
 });
