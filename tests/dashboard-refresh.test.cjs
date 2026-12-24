@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -192,4 +192,53 @@ test('payoff remains synthetic on historical date changes and invalid strategy f
  assert.equal(x.nodes['#payoff-chart'].innerHTML,chart);
  mode.value='invalid';mode.change();
  assert.match(x.nodes['#payoff-metrics'].innerHTML,/Unbounded/);
+});
+
+test('historical decision readiness reports approved coverage and unavailable evidence, never actual signal',async()=>{
+ const x=setup();await x.ok(data);
+ const n=x.nodes;
+ assert.match(n['#decision-source'].textContent,/HISTORICAL.*approved aggregate only/);
+ assert.ok(n['#decision-source'].textContent.includes(data.rows.at(-1).date));
+ assert.match(n['#decision-summary'].innerHTML,new RegExp('Historical sessions loaded<strong>'+data.rows.length+'</strong>'));
+ assert.match(n['#decision-summary'].innerHTML,/Research candidate<strong>N\/A/);
+ assert.match(n['#decision-summary'].innerHTML,/Actual action<strong>NO TRADE/);
+ assert.match(n['#decision-evidence'].innerHTML,/not a verified GEX sign/);
+ assert.match(n['#decision-evidence'].innerHTML,/not an independent training or test sample/);
+ assert.match(n['#decision-evidence'].innerHTML,/No validated out-of-sample edge/);
+ assert.match(n['#decision-result'].innerHTML,/No actual strategy, expiry, order size, probability of profit or expected net P\/L/);
+ x.choose(0);
+ assert.ok(n['#decision-source'].textContent.includes(data.rows[0].date));
+ const y=setup();
+ const row={...data.rows[0],gamma_low:null,charm_low:null,vanna_low:null};
+ await y.ok({rows:[row]});
+ assert.match(y.nodes['#decision-summary'].innerHTML,/N\/A \(no valid bounds\)/);
+ assert.match(y.nodes['#decision-result'].innerHTML,/NO TRADE/);
+});
+test('synthetic decision report reasons and option families match T fixtures without enabling trades',async()=>{
+ const x=setup();await x.ok(data);
+ const n=x.nodes, mode=n['#decision-mode'];
+ const cases=[
+ ['aligned','LONG hypothesis','Call debit spread / Long call','Research alignment'],
+ ['conflict','None','None','Price / signed flow conflict'],
+ ['gamma','None','None','Gamma regime mismatch'],
+ ['missing_iv','LONG hypothesis','None','Relative IV unavailable'],
+ ['invalidated','None','None','Price invalidation reached'],
+ ['stale','None','None','Gamma evidence stale'],
+ ['coverage','None','None','Gamma coverage not verified']
+ ];
+ for(const [key,candidate,families,reason] of cases){
+   mode.value=key;mode.change();
+   assert.match(n['#decision-source'].textContent,/SYNTHETIC EXAMPLE/);
+   assert.ok(n['#decision-summary'].innerHTML.includes('Research candidate<strong>'+candidate+'</strong>'),key);
+   assert.ok(n['#decision-summary'].innerHTML.includes('Option families<strong>'+families+'</strong>'),key);
+   assert.ok(n['#decision-evidence'].innerHTML.includes(reason),key);
+   assert.match(n['#decision-evidence'].innerHTML,/Risk budget missing/);
+   assert.match(n['#decision-evidence'].innerHTML,/No validated out-of-sample edge/);
+   assert.match(n['#decision-summary'].innerHTML,/Executable units \/ PoP<strong>N\/A/);
+   assert.match(n['#decision-result'].innerHTML,/<strong>NO TRADE<\/strong>/);
+ }
+ const prev=n['#decision-summary'].innerHTML;x.choose(0);assert.equal(n['#decision-summary'].innerHTML,prev);
+ mode.value='invalid';mode.change();
+ assert.match(n['#decision-source'].textContent,/HISTORICAL/);
+ assert.doesNotMatch(n['#decision-summary'].innerHTML,/LONG hypothesis/);
 });
