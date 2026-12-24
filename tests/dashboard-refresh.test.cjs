@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -70,4 +70,27 @@ test('missing or malformed numeric values render N/A and true zero remains numer
   assert.equal((cards.match(/N\/A/g)||[]).length,2);
   assert.match(cards,/0\.0M/);
   assert.doesNotMatch(x.nodes['#chart'].innerHTML,/NaN/);
+});
+
+test('actual historical ranges show both-sided uncertainty and explicit scenario direction',async()=>{
+  const x=setup();await x.ok(data);
+  assert.match(x.nodes['#coverage-warning'].textContent,/3 of 3 scenario ranges touch or cross zero/);
+  assert.equal((x.nodes['#ranges'].innerHTML.match(/BUY or SELL possible/g)||[]).length,3);
+  assert.equal((x.nodes['#ranges'].innerHTML.match(/class="interval"/g)||[]).length,3);
+  assert.match(x.nodes['#cards'].innerHTML,/Gamma · spot \+1%/);
+  assert.match(x.nodes['#cards'].innerHTML,/Modeled center: BUY/);
+});
+test('conditional one-sided ranges, zero-touch and missing bounds never masquerade as robust direction',async()=>{
+  const x=setup();const row={...data.rows[0],gamma:2e6,gamma_low:1e6,gamma_high:3e6,charm:-2e6,charm_low:-3e6,charm_high:-1e6,vanna:1e6,vanna_low:0,vanna_high:2e6};
+  await x.ok({rows:[row]});
+  const ranges=x.nodes['#ranges'].innerHTML;
+  assert.match(ranges,/BUY only within range/);
+  assert.match(ranges,/SELL only within range/);
+  assert.match(ranges,/Zero also possible/);
+  assert.match(x.nodes['#coverage-warning'].textContent,/1 of 3/);
+  const y=setup();await y.ok({rows:[{...row,gamma_low:null,charm_low:0,vanna:0,vanna_low:0,vanna_high:0}]});
+  assert.equal((y.nodes['#ranges'].innerHTML.match(/Range unavailable/g)||[]).length,2);
+  assert.match(y.nodes['#ranges'].innerHTML,/Zero within model/);
+  assert.equal((y.nodes['#ranges'].innerHTML.match(/class="interval"/g)||[]).length,1);
+  assert.match(y.nodes['#coverage-warning'].textContent,/2 scenario range\(s\) unavailable/);
 });
