@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -285,4 +285,60 @@ test('volatility context keeps historical unavailable, disjoint index/futures cu
  const fixture=n['#vol-metrics'].innerHTML;x.choose(0);assert.equal(n['#vol-metrics'].innerHTML,fixture);
  n['#vol-mode'].value='invalid';n['#vol-mode'].change();
  assert.match(n['#vol-source'].textContent,new RegExp(data.rows[0].date));assert.doesNotMatch(n['#vol-charts'].innerHTML,/<svg/);
+});
+
+const forwardExample=JSON.parse(script.match(/const forwardFixture=(\{[^\n]+\});/)[1]);
+test('forward panel validates exact A synthetic schema, no fake as-of or requested target recalculation',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;
+ assert.match(n['#forward-source'].textContent,/No result loaded/);
+ assert.equal((n['#forward-ranges'].innerHTML.match(/N\/A/g)||[]).length,21);
+ n['#forward-demo'].click();
+ assert.match(n['#forward-source'].textContent,/BUILT-IN SYNTHETIC/);
+ assert.match(n['#forward-summary'].innerHTML,/2027-01-04T22:00:00\+00:00/);
+ assert.match(n['#forward-summary'].innerHTML,/2027-01-15T14:30:00\+00:00/);
+ assert.match(n['#forward-summary'].innerHTML,/2 \/ 3/);
+ assert.match(n['#forward-summary'].innerHTML,/Full supplied book<strong>N\/A/);
+ assert.match(n['#forward-coverage'].textContent,/Missing settlement: 1/);
+ assert.match(n['#forward-ranges'].innerHTML,/BUY or SELL possible/);
+ assert.match(n['#forward-ranges'].innerHTML,/\+0\.00655/);
+ const saved=n['#forward-ranges'].innerHTML;
+ n['#forward-target'].value='2027-01-11T18:17:00Z';n['#forward-target'].input();
+ assert.match(n['#forward-request-status'].textContent,/Synthetic base is for illustration only/);
+ assert.equal(n['#forward-ranges'].innerHTML,saved);
+ x.choose(0);assert.equal(n['#forward-ranges'].innerHTML,saved);
+ n['#forward-clear'].click();assert.match(n['#forward-source'].textContent,/No result loaded/);assert.equal(n['#forward-target'].disabled,true);
+});
+test('local-file import rejects malformed or extra data and clears old result on error',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;
+ // Test-only representation of a private envelope, using IN VITRO entirely invented A fixture numbers.
+ const fake={...forwardExample,data_basis:'archive_proxy',visibility:'private_only'};
+ const load=async p=>{const s=typeof p==='string'?p:JSON.stringify(p);n['#forward-file'].files=[{size:s.length,text:async()=>s}];await n['#forward-file'].change()};
+ await load(fake);
+ assert.match(n['#forward-source'].textContent,/LOCAL PRIVATE MODEL RESULT/);
+ assert.match(n['#forward-summary'].innerHTML,/2 \/ 3/);
+ n['#forward-target'].value='2027-01-11T18:17:00Z';n['#forward-target'].input();
+ assert.match(n['#forward-request-status'].textContent,/NOT CALCULATED/);
+ assert.match(n['#forward-summary'].innerHTML,/2027-01-15T14:30:00\+00:00/);
+ const mutate=(fn)=>{const p=JSON.parse(JSON.stringify(fake));fn(p);return p};
+ const wrong=[
+  '{bad JSON',mutate(p=>p.contracts=['SECRET_RAW']),
+  mutate(p=>p.visibility='public'),mutate(p=>p.coverage.modeled_row_count=3),
+  mutate(p=>p.coverage.unmodeled_reasons={unknown:1}),mutate(p=>p.scenario.target_spot=0),
+  mutate(p=>p.elapsed_seconds=1),mutate(p=>p.as_of='2027-01-04T22:00:00'),
+  mutate(p=>p.target='2027-02-30T14:30:00+00:00'),
+  mutate(p=>p.modeled_components.total_joint.high_usd=1),
+  mutate(p=>p.full_components.total_joint=p.modeled_components.total_joint),
+  mutate(p=>p.scope.root='<img src=x onerror=alert(1)>'),
+  mutate(p=>p.modeled_components.total_joint.center_usd='<img>')];
+ for(const p of wrong){
+   await load(p);assert.match(n['#forward-source'].textContent,/rejected/);
+   assert.equal(n['#forward-summary'].innerHTML,'');
+   assert.doesNotMatch(n['#forward-ranges'].innerHTML,/SECRET_RAW|<img|0\.00655/);
+ }
+ // Over-limit without reading, and stale in-flight local reads cannot overwrite clear.
+ n['#forward-file'].files=[{size:131073,text:async()=>{throw Error('must not read')}}];await n['#forward-file'].change();
+ assert.match(n['#forward-source'].textContent,/rejected/);
+ let resolve;n['#forward-file'].files=[{size:20,text:()=>new Promise(r=>resolve=r)}];
+ const pending=n['#forward-file'].change();n['#forward-clear'].click();resolve(JSON.stringify(fake));await pending;
+ assert.match(n['#forward-source'].textContent,/No result loaded/);
 });

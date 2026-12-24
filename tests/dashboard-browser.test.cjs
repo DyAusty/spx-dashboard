@@ -9,6 +9,7 @@ const root=path.resolve(__dirname,'..');
 const index=fs.readFileSync(path.join(root,'index.html'));
 const json=fs.readFileSync(path.join(root,'data/flows.json'));
 const dates=JSON.parse(json).rows.map(r=>r.date).sort();
+const example=JSON.parse(index.toString('utf8').match(/const forwardFixture=(\{[^\n]+\});/)[1]);
 const server=http.createServer((req,res)=>{
   const p=new URL(req.url,'http://127.0.0.1').pathname;
   if(p==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
@@ -21,7 +22,7 @@ async function waitText(page,selector,substring){
 async function layout(page,label){
   const dims=await page.evaluate(()=>{
     const root=document.documentElement;
-    const rects=[...document.querySelectorAll('main, main > section, #cards article, #scenario, #decision-mode, #zone-mode, #wall-mode, #vol-mode, #payoff-mode')].map(e=>{
+    const rects=[...document.querySelectorAll('main, main > section, #cards article, #scenario, #forward-file, #decision-mode, #zone-mode, #wall-mode, #vol-mode, #payoff-mode')].map(e=>{
       const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};
     });
     const table=document.querySelector('.scroll');
@@ -48,7 +49,7 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
       const context=await browser.newContext(opts);
       try{
         const page=await context.newPage();
-        const errors=[];page.on('pageerror',err=>errors.push(err.message));
+        const errors=[],requests=[];page.on('pageerror',err=>errors.push(err.message));page.on('request',req=>requests.push(req.url()));
         await page.goto(url);
         await waitText(page,'#status','Historical JSON loaded');
         assert.equal(await page.locator('#scenario option').count(),dates.length);
@@ -60,6 +61,27 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         }
         await page.locator('#scenario').selectOption({label:dates[0]});
         await waitText(page,'#session-detail',dates[0]);
+        await page.locator('#forward-demo').click();
+        await waitText(page,'#forward-source','BUILT-IN SYNTHETIC');
+        const beforeImport=requests.length;
+        // Test fake private envelope contains only the invented fixture; never actual data.
+        const fake={...example,data_basis:'archive_proxy',visibility:'private_only'};
+        await page.locator('#forward-file').setInputFiles({name:'forward.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fake))});
+        await waitText(page,'#forward-source','LOCAL PRIVATE MODEL RESULT');
+        await waitText(page,'#forward-summary','2027-01-15T14:30:00+00:00');
+        await page.locator('.forward-request summary').click();
+        await page.locator('#forward-target').fill('2027-01-11T18:17:00Z');
+        await waitText(page,'#forward-request-status','NOT CALCULATED');
+        await waitText(page,'#forward-summary','2027-01-15T14:30:00+00:00');
+        await layout(page,label+' private local import');
+        assert.equal(requests.length,beforeImport,'local private import must not issue requests');
+        assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+        await page.locator('#forward-file').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...fake,contracts:['forbidden']}))});
+        await waitText(page,'#forward-source','Local file rejected');
+        assert.equal(await page.locator('#forward-summary').textContent(),'');
+        assert.equal(requests.length,beforeImport);
+        await page.locator('#forward-clear').click();
+        await waitText(page,'#forward-source','No result loaded');
         await page.locator('#decision-mode').selectOption('aligned');
         await waitText(page,'#decision-result','NO TRADE');
         await page.locator('#zone-mode').selectOption('above');
