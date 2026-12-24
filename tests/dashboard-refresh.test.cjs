@@ -9,15 +9,15 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function setup(publicData){
-  const nodes=Object.fromEntries(['#target-date','#target-status','#target-center','#target-range','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+function setup(publicData,volData){
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
   }]));
   let resolve,reject;
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no});
-  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
+  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
@@ -453,7 +453,7 @@ test('two independent dates: exact precomputed target only, future target N/A, s
  const x=setup(b);await x.ok(data);const n=x.nodes,latest=b.bases.at(-1),target=latest.forward.target.slice(0,10);
  assert.equal(n['#target-date'].value,target);assert.equal(n['#target-date'].disabled,false);
  assert.match(n['#target-status'].textContent,/modeled net hedge to target/);
- assert.match(n['#target-center'].textContent,/Center (BUY|SELL|ZERO)/);
+ assert.match(n['#target-center'].textContent,/NET (BUY|SELL|ZERO)/);
  assert.match(n['#target-range'].textContent,/direction uncertain/);
  assert.match(n['#expiry-chart'].innerHTML,/Settlement/);
  assert.equal((n['#expiry-chart'].innerHTML.match(/<rect/g)||[]).length,latest.expiry.buckets.filter(x=>x.modeled_rows>0).length);
@@ -463,6 +463,18 @@ test('two independent dates: exact precomputed target only, future target N/A, s
  n['#target-date'].value=latest.expiry.buckets[0].settlement.slice(0,10);n['#target-date'].change();
  assert.match(n['#target-range'].textContent,/Expiry-only allocation/);assert.equal(n['#target-center'].textContent,'N/A');
  n['#target-date'].value=latest.date;n['#target-date'].change();assert.match(n['#target-status'].textContent,/Choose a future date/);
- n['#target-date'].value=target;n['#target-date'].change();assert.match(n['#target-center'].textContent,/Center/);
+ n['#target-date'].value=target;n['#target-date'].change();assert.match(n['#target-center'].textContent,/NET/);
  n['#base-date'].value=b.bases[0].date;n['#base-date'].change();assert.match(n['#target-status'].textContent,new RegExp(b.bases[0].date));
+});
+
+test('date arrows navigate archive sessions and arbitrary future calendar days; normalized real VIX has no future rows',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8')),v=JSON.parse(fs.readFileSync(path.join(root,'data/vol-context.json'),'utf8'));
+ const x=setup(b,v);await x.ok(data);const n=x.nodes;const last=b.bases.at(-1),first=b.bases[0];
+ n['#base-prev'].click();assert.equal(n['#base-date'].value,first.date);assert.match(n['#vol-source'].textContent,new RegExp(first.date));
+ assert.match(n['#vol-charts'].innerHTML,/Index term curve/);assert.match(n['#vol-charts'].innerHTML,/9D/);assert.match(n['#vol-charts'].innerHTML,/30D/);
+ n['#base-next'].click();assert.equal(n['#base-date'].value,last.date);
+ const target=n['#target-date'].value;n['#target-next'].click();assert.notEqual(n['#target-date'].value,target);assert.equal(n['#target-center'].textContent,'N/A');n['#target-prev'].click();assert.equal(n['#target-date'].value,target);
+ const current=n['#vol-charts'].innerHTML,changed=JSON.parse(JSON.stringify(v));for(const r of changed.rows)if(r.date>last.date)r.vix_rel_prior_median=100;
+ const z=setup(b,changed);await z.ok(data);assert.equal(z.nodes['#vol-charts'].innerHTML,current);
+ assert.doesNotMatch(n['#vol-source'].textContent,/SYNTHETIC/);
 });
