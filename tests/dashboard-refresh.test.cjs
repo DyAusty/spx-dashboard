@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#overview-example','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -361,4 +361,25 @@ test('mobile paste fallback accepts valid JSON, clears text, rejects bad input, 
  n['#forward-paste'].value=JSON.stringify({...fake,contracts:['forbidden']});n['#forward-load-paste'].click();
  assert.match(n['#forward-source'].textContent,/Pasted text rejected/);
  n['#forward-paste'].value=JSON.stringify(fake);n['#forward-clear'].click();assert.equal(n['#forward-paste'].value,'');
+});
+
+test('Dec 1 clear overview uses only prior five sessions and flags two signed centers outside observed range',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;n['#overview-example'].click();
+ assert.match(n['#session-detail'].textContent,/2026-12-01/);
+ assert.equal(n['#overview-spot'].textContent,'7,405.35');
+ assert.match(n['#overview-move'].textContent,/\+0\.91%/);
+ assert.match(n['#overview-reason'].textContent,/3 of 3 hedge ranges include both directions or zero/);
+ assert.match(n['#overview-context'].textContent,/5 earlier archived sessions before 2026-12-01/);
+ const cards=n['#overview-scenarios'].innerHTML;
+ assert.match(cards,/Above prior range/);assert.match(cards,/Below prior range/);assert.match(cards,/Within prior range/);
+ assert.equal((cards.match(/Direction uncertain/g)||[]).length,3);
+ assert.match(n['#overview-price-chart'].innerHTML,/2026-12-01/);
+ assert.doesNotMatch(n['#overview-price-chart'].innerHTML,/2026-12-02/);
+ // Changing later values cannot change a selected historical comparison.
+ const alt=setup(),modified=data.rows.map(r=>r.date>'2026-12-01'?{...r,gamma:1e15,spot:1e6}:r);
+ await alt.ok({rows:modified});alt.nodes['#overview-example'].click();
+ assert.equal(alt.nodes['#overview-scenarios'].innerHTML,cards);
+ assert.equal(alt.nodes['#overview-price-chart'].innerHTML,n['#overview-price-chart'].innerHTML);
+ x.choose(0);assert.match(n['#overview-move'].textContent,/unavailable/);
+ assert.equal((n['#overview-scenarios'].innerHTML.match(/Not enough history/g)||[]).length,3);
 });

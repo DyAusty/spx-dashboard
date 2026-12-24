@@ -22,7 +22,7 @@ async function waitText(page,selector,substring){
 async function layout(page,label){
   const dims=await page.evaluate(()=>{
     const root=document.documentElement;
-    const rects=[...document.querySelectorAll('main, main > section, #cards article, #scenario, #forward-file, #decision-mode, #zone-mode, #wall-mode, #vol-mode, #payoff-mode')].map(e=>{
+    const rects=[...document.querySelectorAll('main, main > section, main .detail-group section, #cards article, #scenario, #forward-file, #decision-mode, #zone-mode, #wall-mode, #vol-mode, #payoff-mode')].map(e=>{
       const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};
     });
     const table=document.querySelector('.scroll');
@@ -54,6 +54,14 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         await waitText(page,'#status','Historical JSON loaded');
         assert.equal(await page.locator('#scenario option').count(),dates.length);
         await waitText(page,'#session-detail',dates.at(-1));
+        assert.equal(await page.locator('.detail-group[open]').count(),0,'details closed by default');
+        await page.locator('#overview-example').click();
+        await waitText(page,'#session-detail','2026-12-01');
+        await waitText(page,'#overview-context','5 earlier');
+        await waitText(page,'#overview-scenarios','Above prior range');
+        await waitText(page,'#overview-scenarios','Below prior range');
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),true);
+        for(const id of ['detail-forward','detail-hedging','detail-research','detail-history'])await page.locator('#'+id+' > summary').click();
         const dims=await layout(page,label);
         if(label==='mobile'){
           assert.ok(dims.tableScrollWidth>dims.tableWidth,'wide scenario table must scroll within panel');
@@ -109,6 +117,7 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         await page.route('**/data/flows.json',route=>route.fulfill({status:503,body:'Unavailable'}));
         await page.reload();
         await waitText(page,'#status','Refresh unavailable; using embedded historical snapshot');
+        for(const id of ['detail-forward','detail-hedging','detail-research','detail-history'])await page.locator('#'+id+' > summary').click();
         await waitText(page,'#status','HTTP 503');
         assert.equal(await page.locator('#scenario option').count(),dates.length);
         await page.locator('#scenario').selectOption({label:dates[0]});
