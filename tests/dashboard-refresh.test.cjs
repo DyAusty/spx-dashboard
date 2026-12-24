@@ -458,7 +458,7 @@ test('two independent dates: exact precomputed target only, future target N/A, s
  assert.match(n['#expiry-chart'].innerHTML,/Settlement/);
  assert.equal((n['#expiry-chart'].innerHTML.match(/<rect/g)||[]).length,latest.expiry.buckets.filter(x=>x.modeled_rows>0).length);
  assert.match(n['#expiry-bounds'].innerHTML,/ to /);
- n['#target-date'].value='2026-12-02';n['#target-date'].change();
+ n['#target-date'].value=new Date(Date.parse(target+'T00:00:00Z')+86400000).toISOString().slice(0,10);n['#target-date'].change();
  assert.match(n['#target-status'].textContent,/not calculated/);assert.equal(n['#target-center'].textContent,'N/A');assert.equal(n['#greek-chart'].innerHTML,'');
  n['#target-date'].value=latest.expiry.buckets[0].settlement.slice(0,10);n['#target-date'].change();
  assert.match(n['#target-range'].textContent,/Expiry-only allocation/);assert.equal(n['#target-center'].textContent,'N/A');
@@ -469,12 +469,27 @@ test('two independent dates: exact precomputed target only, future target N/A, s
 
 test('date arrows navigate archive sessions and arbitrary future calendar days; normalized real VIX has no future rows',async()=>{
  const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8')),v=JSON.parse(fs.readFileSync(path.join(root,'data/vol-context.json'),'utf8'));
- const x=setup(b,v);await x.ok(data);const n=x.nodes;const last=b.bases.at(-1),first=b.bases[0];
- n['#base-prev'].click();assert.equal(n['#base-date'].value,first.date);assert.match(n['#vol-source'].textContent,new RegExp(first.date));
+ const x=setup(b,v);await x.ok(data);const n=x.nodes;const last=b.bases.at(-1),previous=b.bases.at(-2);
+ n['#base-prev'].click();assert.equal(n['#base-date'].value,previous.date);assert.match(n['#vol-source'].textContent,new RegExp(previous.date));
  assert.match(n['#vol-charts'].innerHTML,/Index term curve/);assert.match(n['#vol-charts'].innerHTML,/9D/);assert.match(n['#vol-charts'].innerHTML,/30D/);
  n['#base-next'].click();assert.equal(n['#base-date'].value,last.date);
  const target=n['#target-date'].value;n['#target-next'].click();assert.notEqual(n['#target-date'].value,target);assert.equal(n['#target-center'].textContent,'N/A');n['#target-prev'].click();assert.equal(n['#target-date'].value,target);
  const current=n['#vol-charts'].innerHTML,changed=JSON.parse(JSON.stringify(v));for(const r of changed.rows)if(r.date>last.date)r.vix_rel_prior_median=100;
  const z=setup(b,changed);await z.ok(data);assert.equal(z.nodes['#vol-charts'].innerHTML,current);
  assert.doesNotMatch(n['#vol-source'].textContent,/SYNTHETIC/);
+});
+
+test('all published real reconstructed bases render matching forecast and expiry data',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ const x=setup(b);await x.ok(data);const n=x.nodes;
+ assert.ok(b.bases.length>=20);
+ for(const a of b.bases){
+   n['#base-date'].value=a.date;n['#base-date'].change();
+   n['#target-date'].value=a.forward.target.slice(0,10);n['#target-date'].change();
+   assert.match(n['#target-status'].textContent,new RegExp(a.date));
+   assert.match(n['#target-status'].textContent,/modeled net hedge/);
+   assert.match(n['#forward-source'].textContent,/GITHUB AGGREGATE/);
+   assert.match(n['#expiry-source'].textContent,new RegExp(a.date));
+   assert.equal((n['#expiry-chart'].innerHTML.match(/<rect/g)||[]).length,a.expiry.buckets.filter(x=>x.modeled_rows>0).length);
+ }
 });
