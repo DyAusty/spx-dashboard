@@ -342,3 +342,8 @@ test('local-file import rejects malformed or extra data and clears old result on
  const pending=n['#forward-file'].change();n['#forward-clear'].click();resolve(JSON.stringify(fake));await pending;
  assert.match(n['#forward-source'].textContent,/No result loaded/);
 });
+
+test('Android .txt download is selectable while JSON schema remains mandatory',()=>{
+ assert.match(html,/accept="\.json,\.txt,application\/json,text\/plain"/);
+ assert.match(html,/same JSON content saved as <code>\.txt<\/code>/);
+});

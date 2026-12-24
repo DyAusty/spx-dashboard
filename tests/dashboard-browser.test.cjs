@@ -67,7 +67,7 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         const beforeImport=requests.length;
         // Test fake private envelope contains only the invented fixture; never actual data.
         const fake={...example,data_basis:'archive_proxy',visibility:'private_only'};
-        await page.locator('#forward-file').setInputFiles({name:'forward.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fake))});
+        await page.locator('#forward-file').setInputFiles({name:'forward.txt',mimeType:'text/plain',buffer:Buffer.from(JSON.stringify(fake))});
         await waitText(page,'#forward-source','LOCAL PRIVATE MODEL RESULT');
         await waitText(page,'#forward-summary','2027-01-15T14:30:00+00:00');
         await page.locator('.forward-request summary').click();
