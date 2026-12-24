@@ -57,7 +57,8 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         const dims=await layout(page,label);
         if(label==='mobile'){
           assert.ok(dims.tableScrollWidth>dims.tableWidth,'wide scenario table must scroll within panel');
-          assert.ok(await page.locator('.scroll').evaluate(e=>{e.scrollLeft=e.scrollWidth;return e.scrollLeft>0;}),'table cannot scroll');
+          assert.ok(await page.locator('.forward-panel .scroll').evaluate(e=>{e.scrollLeft=e.scrollWidth;return e.scrollLeft>0;}),'forward table cannot scroll');
+          assert.ok(await page.locator('#ranges').evaluate(e=>{const sc=e.closest('.scroll');sc.scrollLeft=sc.scrollWidth;return sc.scrollLeft>0;}),'historical table cannot scroll');
         }
         await page.locator('#scenario').selectOption({label:dates[0]});
         await waitText(page,'#session-detail',dates[0]);
