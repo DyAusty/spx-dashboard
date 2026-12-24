@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -147,4 +147,49 @@ test('synthetic transition examples explicitly separated, conditional candidates
   assert.match(x.nodes['#zone-source'].textContent,/HISTORICAL/);
   assert.doesNotMatch(x.nodes['#zone-metrics'].innerHTML,/99 \/ 101/);
   assert.equal(x.nodes['#zone-diagram'].innerHTML,'');
+});
+
+test('synthetic payoff examples match T defined-risk fixtures, costs and break-evens',async()=>{
+ const x=setup();await x.ok(data);
+ const mode=x.nodes['#payoff-mode'];
+ const examples=[
+ ['long_call','210','Unbounded','102.10'],
+ ['long_put','210','9,790','97.90'],
+ ['call_debit','210','290','102.10'],
+ ['put_debit','210','290','97.90'],
+ ['put_credit','310','190','98.10'],
+ ['call_credit','310','190','101.90'],
+ ['call_butterfly','110','390','96.10 / 103.90'],
+ ['put_butterfly','110','390','96.10 / 103.90'],
+ ['iron_condor','710','290','92.10 / 107.90'],
+ ['long_straddle','410','Unbounded','95.90 / 104.10'],
+ ['long_strangle','410','Unbounded','90.90 / 109.10']
+ ];
+ for(const [key,loss,gain,be] of examples){
+   mode.value=key;mode.change();
+   const metrics=x.nodes['#payoff-metrics'].innerHTML;
+   assert.ok(metrics.includes('Max loss<strong>'+loss+'</strong>'),key);
+   assert.ok(metrics.includes('Max profit<strong>'+gain+'</strong>'),key);
+   assert.ok(metrics.includes('Break-even prices<strong>'+be+'</strong>'),key);
+   assert.match(x.nodes['#payoff-chart'].innerHTML,/stroke="#5ee0ae"/);
+   assert.match(x.nodes['#payoff-chart'].innerHTML,/stroke="#ff8585"/);
+   assert.doesNotMatch(x.nodes['#payoff-chart'].innerHTML,/NaN|Infinity|undefined/);
+ }
+ assert.match(html,/SYNTHETIC EXAMPLES ONLY/);
+ assert.match(html,/No probability of profit or ranking/);
+ assert.match(html,/NO TRADE/);
+});
+test('payoff remains synthetic on historical date changes and invalid strategy fails to fixed example',async()=>{
+ const x=setup();await x.ok(data);
+ const mode=x.nodes['#payoff-mode'];
+ mode.value='call_debit';mode.change();
+ const metrics=x.nodes['#payoff-metrics'].innerHTML;
+ const chart=x.nodes['#payoff-chart'].innerHTML;
+ assert.match(x.nodes['#payoff-legs'].innerHTML,/BUY 1 100 CALL @ 3.00/);
+ assert.match(x.nodes['#payoff-legs'].innerHTML,/SELL 1 105 CALL @ 1.00/);
+ x.choose(0);
+ assert.equal(x.nodes['#payoff-metrics'].innerHTML,metrics);
+ assert.equal(x.nodes['#payoff-chart'].innerHTML,chart);
+ mode.value='invalid';mode.change();
+ assert.match(x.nodes['#payoff-metrics'].innerHTML,/Unbounded/);
 });
