@@ -164,7 +164,7 @@ function drawDecision(s){
  const uncertain=ranges.filter(r=>r.valid&&(r.cls==='uncertain'||r.label==='Zero within model')).length;
  const valid=ranges.filter(r=>r.valid).length;
  const metrics=ex?[['Research candidate',ex.direction==='LONG'?'LONG hypothesis':'None'],['Option families',ex.families.join(' / ')||'None'],['Executable units / PoP','N/A'],['Actual action','NO TRADE']]:[
-   ['Historical sessions loaded',String(rows.length)],['Selected conditional ranges',uncertain+' / '+valid+' touch or cross zero'],['Research candidate','N/A'],['Actual action','NO TRADE']];
+   ['Historical sessions loaded',String(rows.length)],['Selected conditional ranges',valid?uncertain+' / '+valid+' touch or cross zero':'N/A (no valid bounds)'],['Research candidate','N/A'],['Actual action','NO TRADE']];
  document.querySelector('#decision-summary').innerHTML=metrics.map(([label,value])=>'<div class="decision-pill">'+label+'<strong>'+value+'</strong></div>').join('');
  const evidence=ex?[...ex.reasons,...ex.optionReasons].map(key=>decisionReasons[key]):[
  ['Price-event / signed-flow alignment','Historical spot does not establish a completed price trigger or observed directional flow.','Unavailable','blocked'],
