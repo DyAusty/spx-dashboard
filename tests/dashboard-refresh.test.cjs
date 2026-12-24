@@ -419,3 +419,17 @@ test('direct GitHub aggregate loading, free base date selection and isolated tab
  const invalid=setup(b);await invalid.ok(data);assert.match(invalid.nodes['#base-status'].textContent,/unavailable/);
  assert.equal(invalid.nodes['#expiry-chart'].innerHTML,'');
 });
+
+test('History selector must synchronize shared simulation date and pending date invalidates in-flight local reads',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ const x=setup(b);await x.ok(data);const n=x.nodes;const first=b.bases[0].date,idx=data.rows.findIndex(r=>r.date===first);
+ x.choose(idx);
+ assert.equal(n['#base-date'].value,first);
+ assert.match(n['#expiry-source'].textContent,new RegExp(first));
+ assert.match(n['#greek-caption'].textContent,new RegExp(first));
+ assert.match(n['#vol-source'].textContent,new RegExp(first));
+ let release;const payload={...b.bases[0].expiry,visibility:'private_only'};
+ n['#expiry-file'].files=[{size:200,text:()=>new Promise(r=>release=r)}];const pending=n['#expiry-file'].change();
+ n['#base-date'].value='2099-12-31';n['#base-date'].change();release(JSON.stringify(payload));await pending;
+ assert.equal(n['#expiry-chart'].innerHTML,'');assert.match(n['#expiry-source'].textContent,/No reconstructed/);
+});

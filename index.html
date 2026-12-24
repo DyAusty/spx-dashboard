@@ -527,10 +527,11 @@ function validatePublicBases(data){
 }
 function renderBase(){
  const day=baseEl.value,b=publicBases.find(x=>x.date===day);
+ ++expiryRead;++forwardRead;
  const idx=rows.findIndex(x=>x.date===day);
  if(idx>=0){sel.value=idx;userSelected=true;draw();}
+ else if(day){drawVol({date:day});drawDecision({date:day});}
  if(!b){renderExpiry(null,'No reconstructed forward data for this date.');renderForward(null,'No calculated scenario for this date.');baseStatus.textContent=day?'Forward calculation pending for '+day:'No forward data available.';return;}
- ++expiryRead;++forwardRead;
  renderExpiry(b.expiry,'GITHUB AGGREGATE ·');
  renderForward(b.forward,'GITHUB AGGREGATE · verified calculation, historical availability unverified.');
  baseStatus.textContent=publicBases.length+' reconstructed dates · historical EOD · actual dealer holdings unverified';
@@ -545,7 +546,7 @@ function initBase(){
 baseEl.addEventListener('change',renderBase);
 fetch('data/forward-bases.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(x=>{const b=validatePublicBases(x);if(!b)throw Error('schema');publicBases=b;initBase();}).catch(()=>{publicBases=[];initBase();baseStatus.textContent='Forward data unavailable · manual import in Hedge flow if needed.';});
 
-sel.addEventListener('change',()=>{userSelected=true;draw()});
+sel.addEventListener('change',()=>{userSelected=true;const day=rows[Number(sel.value)]?.date;if(day&&Array.from(baseEl.options).some(o=>o.value===day)){baseEl.value=day;renderBase();}else draw();});
 fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(payload=>{
   const selected=userSelected?rows[Number(sel.value)]?.date:undefined;
   const refreshed=validateRows(payload);
