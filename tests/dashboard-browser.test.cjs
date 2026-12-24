@@ -81,6 +81,11 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         await waitText(page,'#forward-source','Local file rejected');
         assert.equal(await page.locator('#forward-summary').textContent(),'');
         assert.equal(requests.length,beforeImport);
+        await page.locator('#forward-paste').fill(JSON.stringify(fake));
+        await page.locator('#forward-load-paste').click();
+        await waitText(page,'#forward-source','validated pasted JSON');
+        assert.equal(await page.locator('#forward-paste').inputValue(),'');
+        assert.equal(requests.length,beforeImport);
         await page.locator('#forward-clear').click();
         await waitText(page,'#forward-source','No result loaded');
         await page.locator('#decision-mode').selectOption('aligned');

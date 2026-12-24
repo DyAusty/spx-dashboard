@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -344,6 +344,21 @@ test('local-file import rejects malformed or extra data and clears old result on
 });
 
 test('Android .txt download is selectable while JSON schema remains mandatory',()=>{
- assert.match(html,/accept="\.json,\.txt,application\/json,text\/plain"/);
+ assert.doesNotMatch(html,/<input id="forward-file"[^>]+accept=/);
  assert.match(html,/same JSON content saved as <code>\.txt<\/code>/);
+});
+
+test('mobile paste fallback accepts valid JSON, clears text, rejects bad input, no stale result',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;
+ const fake={...forwardExample,data_basis:'archive_proxy',visibility:'private_only'};
+ n['#forward-paste'].value=JSON.stringify(fake);n['#forward-load-paste'].click();
+ assert.match(n['#forward-source'].textContent,/validated pasted JSON/);
+ assert.equal(n['#forward-paste'].value,'');
+ assert.match(n['#forward-summary'].innerHTML,/2 \/ 3/);
+ n['#forward-paste'].value='forward.txt';n['#forward-load-paste'].click();
+ assert.match(n['#forward-source'].textContent,/Pasted text rejected/);
+ assert.equal(n['#forward-summary'].innerHTML,'');
+ n['#forward-paste'].value=JSON.stringify({...fake,contracts:['forbidden']});n['#forward-load-paste'].click();
+ assert.match(n['#forward-source'].textContent,/Pasted text rejected/);
+ n['#forward-paste'].value=JSON.stringify(fake);n['#forward-clear'].click();assert.equal(n['#forward-paste'].value,'');
 });
