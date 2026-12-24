@@ -1,0 +1,83 @@
+// F07.02: actual Chromium layout and interaction regression against checked-out public files.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const http=require('node:http');
+const path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+const index=fs.readFileSync(path.join(root,'index.html'));
+const json=fs.readFileSync(path.join(root,'data/flows.json'));
+const dates=JSON.parse(json).rows.map(r=>r.date).sort();
+const server=http.createServer((req,res)=>{
+  const p=new URL(req.url,'http://127.0.0.1').pathname;
+  if(p==='/') {res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
+  else if(p==='/data/flows.json') {res.writeHead(200,{'content-type':'application/json'});res.end(json);}
+  else {res.writeHead(404);res.end();}
+});
+async function waitText(page,selector,substring){
+  await page.waitForFunction(([s,t])=>document.querySelector(s)?.textContent.includes(t),[selector,substring]);
+}
+async function layout(page,label){
+  const dims=await page.evaluate(()=>{
+    const root=document.documentElement;
+    const rects=[...document.querySelectorAll('main, main > section, #cards article, #scenario, #decision-mode, #zone-mode, #payoff-mode')].map(e=>{
+      const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};
+    });
+    const table=document.querySelector('.scroll');
+    return {viewport:root.clientWidth,scrollWidth:root.scrollWidth,
+      panelsFit:rects.every(r=>r.width>0&&r.left>=-1&&r.right<=root.clientWidth+1),
+      tableWidth:table.clientWidth,tableScrollWidth:table.scrollWidth};
+  });
+  assert.ok(dims.scrollWidth<=dims.viewport+1,label+' horizontal page overflow: '+JSON.stringify(dims));
+  assert.equal(dims.panelsFit,true,label+' panels exceed viewport: '+JSON.stringify(dims));
+  console.log(label+' layout '+JSON.stringify(dims));
+  return dims;
+}
+test('real Chromium mobile and desktop dashboard: data, responsive layout, controls, fallback',async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;
+  try{
+    browser=await chromium.launch({headless:true});
+    const url='http://127.0.0.1:'+server.address().port+'/';
+    for(const configuration of [
+      {label:'mobile',viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},
+      {label:'desktop',viewport:{width:1365,height:768},isMobile:false,hasTouch:false,deviceScaleFactor:1}
+    ]){
+      const {label,...opts}=configuration;
+      const context=await browser.newContext(opts);
+      try{
+        const page=await context.newPage();
+        const errors=[];page.on('pageerror',err=>errors.push(err.message));
+        await page.goto(url);
+        await waitText(page,'#status','Historical JSON loaded');
+        assert.equal(await page.locator('#scenario option').count(),dates.length);
+        await waitText(page,'#session-detail',dates.at(-1));
+        const dims=await layout(page,label);
+        if(label==='mobile'){
+          assert.ok(dims.tableScrollWidth>dims.tableWidth,'wide scenario table must scroll within panel');
+          assert.ok(await page.locator('.scroll').evaluate(e=>{e.scrollLeft=e.scrollWidth;return e.scrollLeft>0;}),'table cannot scroll');
+        }
+        await page.locator('#scenario').selectOption({label:dates[0]});
+        await waitText(page,'#session-detail',dates[0]);
+        await page.locator('#decision-mode').selectOption('aligned');
+        await waitText(page,'#decision-result','NO TRADE');
+        await page.locator('#zone-mode').selectOption('above');
+        await waitText(page,'#zone-result','NO TRADE');
+        await page.locator('#payoff-mode').selectOption('iron_condor');
+        await waitText(page,'#payoff-metrics','710');
+        await layout(page,label+' selected scenarios');
+        assert.deepEqual(errors,[]);
+        // Simulate failed refresh; preserve dated fallback and working session selection.
+        await page.route('**/data/flows.json',route=>route.fulfill({status:503,body:'Unavailable'}));
+        await page.reload();
+        await page.waitForFunction(()=>document.querySelector('#status').textContent.toLowerCase().includes('fallback'));
+        assert.equal(await page.locator('#scenario option').count(),dates.length);
+        await page.locator('#scenario').selectOption({label:dates[0]});
+        await waitText(page,'#session-detail',dates[0]);
+        await layout(page,label+' fallback');
+        assert.deepEqual(errors,[]);
+      } finally{await context.close();}
+    }
+  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+});
