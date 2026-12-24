@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData){
-  const nodes=Object.fromEntries(['#base-date','#base-status','#greek-chart','#greek-caption','#detail-research',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -432,4 +432,18 @@ test('History selector must synchronize shared simulation date and pending date 
  n['#expiry-file'].files=[{size:200,text:()=>new Promise(r=>release=r)}];const pending=n['#expiry-file'].change();
  n['#base-date'].value='2099-12-31';n['#base-date'].change();release(JSON.stringify(payload));await pending;
  assert.equal(n['#expiry-chart'].innerHTML,'');assert.match(n['#expiry-source'].textContent,/No reconstructed/);
+});
+
+test('Greek size benchmark uses earlier-only mean absolute, matches Charm calendar gap, handles missing and zero',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;const idx=data.rows.findIndex(r=>r.date==='2026-12-01');x.choose(idx);
+ const html=n['#bench-rows'].innerHTML;assert.match(n['#bench-context'].textContent,/2026-12-01.*5 earlier/);
+ assert.match(html,/2\.31× avg/);assert.match(html,/958\.87/);assert.match(html,/0\.47× avg/);assert.match(html,/156\.4/);
+ assert.match(html,/2\.35× avg/);assert.match(html,/3 prior · limited sample · 1 calendar-day gap/);
+ const y=setup();await y.ok({rows:data.rows.map(r=>r.date>'2026-12-01'?{...r,gamma:1e15,charm:1e15,vanna:1e15}:r)});y.choose(idx);
+ assert.equal(y.nodes['#bench-rows'].innerHTML,html);
+ x.choose(0);assert.match(n['#bench-rows'].innerHTML,/No earlier comparable values/);assert.doesNotMatch(n['#bench-rows'].innerHTML,/NaN|Infinity/);
+ x.choose(data.rows.length-1);n['#bench-window'].value='10';n['#bench-window'].change();
+ assert.match(n['#bench-context'].textContent,/10 earlier/);n['#bench-window'].value='all';n['#bench-window'].change();assert.match(n['#bench-context'].textContent,new RegExp((data.rows.length-1)+' earlier'));
+ const z=setup();await z.ok({rows:[{...data.rows[0],gamma:0,charm:null,vanna:0}, {...data.rows[1],gamma:1,charm:null,vanna:0}]});z.choose(1);
+ assert.doesNotMatch(z.nodes['#bench-rows'].innerHTML,/NaN|Infinity/);assert.match(z.nodes['#bench-rows'].innerHTML,/AVG 0/);
 });
