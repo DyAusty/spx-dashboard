@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-metrics','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -260,4 +260,29 @@ test('wall view historical selection never invents strike data; synthetic levels
  n['#wall-mode'].value='unknown';n['#wall-mode'].change();
  assert.match(n['#wall-source'].textContent,new RegExp(data.rows[0].date));
  assert.doesNotMatch(n['#wall-charts'].innerHTML,/<svg/);
+});
+
+test('volatility context keeps historical unavailable, disjoint index/futures curves and stale guards',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;
+ assert.match(n['#vol-source'].textContent,/HISTORICAL/);assert.match(n['#vol-result'].innerHTML,/Context unavailable/);
+ assert.equal((n['#vol-metrics'].innerHTML.match(/N\/A/g)||[]).length,9);
+ assert.doesNotMatch(n['#vol-charts'].innerHTML,/<svg/);
+ const cases=[['normal','Upward','Contango','0.842','0.895'],['stress','Inverted','Backwardation','1.238','1.174'],['mixed','Upward','Backwardation','0.818','1.143']];
+ for(const [mode,index,vx,ratio,future] of cases){
+   n['#vol-mode'].value=mode;n['#vol-mode'].change();
+   assert.match(n['#vol-source'].textContent,/SYNTHETIC EXAMPLE/);
+   assert.ok(n['#vol-result'].innerHTML.includes('Index: '+index+' · VX: '+vx));
+   assert.ok(n['#vol-metrics'].innerHTML.includes(ratio));
+   assert.ok(n['#vol-metrics'].innerHTML.includes(future));
+   assert.equal((n['#vol-charts'].innerHTML.match(/<svg/g)||[]).length,2);
+ }
+ assert.match(n['#vol-result'].innerHTML,/disagree/);
+ n['#vol-mode'].value='missing';n['#vol-mode'].change();
+ assert.match(n['#vol-result'].innerHTML,/Index: Unavailable · VX: Unavailable/);
+ assert.match(n['#vol-metrics'].innerHTML,/Stale · excluded/);
+ assert.equal((n['#vol-metrics'].innerHTML.match(/N\/A/g)||[]).length,5);
+ assert.doesNotMatch(n['#vol-charts'].innerHTML,/NaN/);
+ const fixture=n['#vol-metrics'].innerHTML;x.choose(0);assert.equal(n['#vol-metrics'].innerHTML,fixture);
+ n['#vol-mode'].value='invalid';n['#vol-mode'].change();
+ assert.match(n['#vol-source'].textContent,new RegExp(data.rows[0].date));assert.doesNotMatch(n['#vol-charts'].innerHTML,/<svg/);
 });

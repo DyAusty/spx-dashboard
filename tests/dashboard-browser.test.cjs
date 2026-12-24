@@ -21,7 +21,7 @@ async function waitText(page,selector,substring){
 async function layout(page,label){
   const dims=await page.evaluate(()=>{
     const root=document.documentElement;
-    const rects=[...document.querySelectorAll('main, main > section, #cards article, #scenario, #decision-mode, #zone-mode, #wall-mode, #payoff-mode')].map(e=>{
+    const rects=[...document.querySelectorAll('main, main > section, #cards article, #scenario, #decision-mode, #zone-mode, #wall-mode, #vol-mode, #payoff-mode')].map(e=>{
       const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};
     });
     const table=document.querySelector('.scroll');
@@ -68,6 +68,11 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         await waitText(page,'#wall-source','SYNTHETIC EXAMPLE');
         await waitText(page,'#wall-metrics','96.91');
         assert.equal(await page.locator('#wall-charts svg').count(),2);
+        await page.locator('#vol-mode').selectOption('mixed');
+        await waitText(page,'#vol-result','Index: Upward · VX: Backwardation');
+        assert.equal(await page.locator('#vol-charts svg').count(),2);
+        await page.locator('#vol-mode').selectOption('missing');
+        await waitText(page,'#vol-result','Index: Unavailable · VX: Unavailable');
         await page.locator('#payoff-mode').selectOption('iron_condor');
         await waitText(page,'#payoff-metrics','710');
         await layout(page,label+' selected scenarios');
