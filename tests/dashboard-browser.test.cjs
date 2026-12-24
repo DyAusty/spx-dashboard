@@ -55,7 +55,7 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         assert.equal(await page.locator('#scenario option').count(),dates.length);
         await waitText(page,'#session-detail',dates.at(-1));
         assert.equal(await page.locator('.detail-group[open]').count(),0,'details closed by default');
-        await page.locator('#overview-example').click();
+        await page.locator('#scenario').selectOption({label:'2026-12-01'});
         await waitText(page,'#session-detail','2026-12-01');
         await waitText(page,'#overview-context','5 earlier');
         await waitText(page,'#overview-scenarios','Above prior range');
