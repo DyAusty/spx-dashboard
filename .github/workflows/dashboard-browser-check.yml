@@ -1,0 +1,24 @@
+name: Dashboard browser check
+on:
+  workflow_dispatch:
+  push:
+    branches: [Main]
+    paths: ['index.html', 'tests/dashboard-*.test.cjs', '.github/workflows/dashboard-browser-check.yml']
+permissions:
+  contents: read
+concurrency:
+  group: dashboard-browser-check
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/dashboard-refresh.test.cjs
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.51.1
+      - run: npx playwright install chromium
+      - run: node --test tests/dashboard-browser.test.cjs
