@@ -71,7 +71,8 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         // Simulate failed refresh; preserve dated fallback and working session selection.
         await page.route('**/data/flows.json',route=>route.fulfill({status:503,body:'Unavailable'}));
         await page.reload();
-        await page.waitForFunction(()=>document.querySelector('#status').textContent.toLowerCase().includes('fallback'));
+        await waitText(page,'#status','Refresh unavailable; using embedded historical snapshot');
+        await waitText(page,'#status','HTTP 503');
         assert.equal(await page.locator('#scenario option').count(),dates.length);
         await page.locator('#scenario').selectOption({label:dates[0]});
         await waitText(page,'#session-detail',dates[0]);
