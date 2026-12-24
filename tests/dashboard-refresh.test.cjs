@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -385,4 +385,17 @@ test('all available trading dates selectable; no preset example shortcut',async(
  const x=setup();await x.ok(data);
  assert.equal(x.sel.options.length,data.rows.length);assert.doesNotMatch(html,/Example: Dec 1/);
  for(let i=0;i<data.rows.length;i++){x.choose(i);assert.match(x.nodes['#session-detail'].textContent,new RegExp(data.rows[i].date));assert.match(x.nodes['#overview-context'].textContent,new RegExp('before '+data.rows[i].date));}
+});
+
+const expiryFixture={schema_version:1,kind:'spx_expiry_base_hedge_release_schedule',visibility:'private_only',as_of:'2027-01-04T22:00:00+00:00',spot_ref:100,scope:'standard SPX only, inferred positions, zero initial inventory',unit:'USD SPX-equivalent notional, positive BUY / negative SELL',interpretation:'base hedge release by expiry if positions stay open; not actual settlement orders or timing',unknown_bounds:'conditional unknown side on modeled supplied rows, not confidence intervals',supplied_rows:3,unmapped_settlement_rows:1,unmapped_abs_signed_qty:0,unmapped_unknown_qty:1,directional_action:'NO TRADE',buckets:[{settlement:'2027-01-15T14:30:00+00:00',supplied_rows:1,modeled_rows:1,unmodeled_rows:0,coverage_status:'complete_supplied_rows',modeled_base_hedge_release:{center_usd:1000000,unknown_radius_usd:200000,low_usd:800000,high_usd:1200000},full_release_usd:1000000,unmodeled_reasons:{}},{settlement:'2027-02-19T14:30:00+00:00',supplied_rows:1,modeled_rows:1,unmodeled_rows:0,coverage_status:'complete_supplied_rows',modeled_base_hedge_release:{center_usd:-2000000,unknown_radius_usd:3000000,low_usd:-5000000,high_usd:1000000},full_release_usd:-2000000,unmodeled_reasons:{}}]};
+test('future expiry chart local JSON shows signed centers, uncertainty and absence of daily path',async()=>{
+ const x=setup();await x.ok(data);const n=x.nodes;const load=async p=>{const s=JSON.stringify(p);n['#expiry-file'].files=[{size:s.length,text:async()=>s}];await n['#expiry-file'].change()};
+ await load(expiryFixture);
+ assert.match(n['#expiry-source'].textContent,/2027-01-04/);
+ assert.match(n['#expiry-chart'].innerHTML,/#5ee0ae/);assert.match(n['#expiry-chart'].innerHTML,/#ff8585/);
+ assert.match(n['#expiry-chart'].innerHTML,/2027-02-19/);assert.match(n['#expiry-comment'].textContent,/SELL.*range includes zero/);
+ const copy=()=>JSON.parse(JSON.stringify(expiryFixture));const bad=[{...copy(),raw:['secret']},{...copy(),as_of:'2027-02-30T22:00:00+00:00'},{...copy(),supplied_rows:2}];let p=copy();p.buckets[0].modeled_base_hedge_release.low_usd=0;bad.push(p);p=copy();p.buckets.reverse();bad.push(p);
+ for(const b of bad){await load(b);assert.match(n['#expiry-source'].textContent,/rejected/);assert.equal(n['#expiry-chart'].innerHTML,'');}
+ n['#expiry-paste'].value=JSON.stringify(expiryFixture);n['#expiry-load-paste'].click();assert.match(n['#expiry-source'].textContent,/LOCAL PRIVATE/);assert.equal(n['#expiry-paste'].value,'');
+ n['#expiry-clear'].click();assert.equal(n['#expiry-chart'].innerHTML,'');
 });

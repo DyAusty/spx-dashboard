@@ -72,7 +72,14 @@ test('real Chromium mobile and desktop dashboard: data, responsive layout, contr
         await waitText(page,'#session-detail',dates[0]);
         await page.locator('#forward-demo').click();
         await waitText(page,'#forward-source','BUILT-IN SYNTHETIC');
+        const expiryFixture={schema_version:1,kind:'spx_expiry_base_hedge_release_schedule',visibility:'private_only',as_of:'2027-01-04T22:00:00+00:00',spot_ref:100,scope:'standard SPX only, inferred positions, zero initial inventory',unit:'USD SPX-equivalent notional, positive BUY / negative SELL',interpretation:'base hedge release by expiry if positions stay open; not actual settlement orders or timing',unknown_bounds:'conditional unknown side on modeled supplied rows, not confidence intervals',supplied_rows:3,unmapped_settlement_rows:1,unmapped_abs_signed_qty:0,unmapped_unknown_qty:1,directional_action:'NO TRADE',buckets:[{settlement:'2027-01-15T14:30:00+00:00',supplied_rows:1,modeled_rows:1,unmodeled_rows:0,coverage_status:'complete_supplied_rows',modeled_base_hedge_release:{center_usd:1000000,unknown_radius_usd:200000,low_usd:800000,high_usd:1200000},full_release_usd:1000000,unmodeled_reasons:{}},{settlement:'2027-02-19T14:30:00+00:00',supplied_rows:1,modeled_rows:1,unmodeled_rows:0,coverage_status:'complete_supplied_rows',modeled_base_hedge_release:{center_usd:-2000000,unknown_radius_usd:3000000,low_usd:-5000000,high_usd:1000000},full_release_usd:-2000000,unmodeled_reasons:{}}]};
         const beforeImport=requests.length;
+        await page.locator('#expiry-file').setInputFiles({name:'expiry.txt',mimeType:'text/plain',buffer:Buffer.from(JSON.stringify(expiryFixture))});
+        await waitText(page,'#expiry-source','LOCAL PRIVATE EXPIRY SCHEDULE');
+        await waitText(page,'#expiry-comment','SELL');
+        assert.ok(await page.locator('#expiry-chart rect').count()===2);
+        assert.equal(requests.length,beforeImport);
+        await page.locator('#expiry-clear').click();
         // Test fake private envelope contains only the invented fixture; never actual data.
         const fake={...example,data_basis:'archive_proxy',visibility:'private_only'};
         await page.locator('#forward-file').setInputFiles({name:'forward.txt',mimeType:'text/plain',buffer:Buffer.from(JSON.stringify(fake))});
