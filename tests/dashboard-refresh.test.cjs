@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -119,4 +119,32 @@ test('unknown quantity missing, negative, inconsistent or zero remains explicit'
   const x=setup();await x.ok({rows:[{...data.rows[0],unknown_inventory_qty:0,unknown_inventory_unmodeled_qty:0}]});
   assert.equal((x.nodes['#coverage-counts'].innerHTML.match(/<strong>0<\/strong>/g)||[]).length,3);
   assert.match(x.nodes['#coverage-detail'].textContent,/overall coverage remains partial/);
+});
+
+test('historical transition-zone panel never invents levels, flow or trade from approved spot',async()=>{
+  const x=setup();await x.ok(data);
+  assert.match(x.nodes['#zone-source'].textContent,/Transition zone and signed-flow inputs are not in the approved aggregate/);
+  assert.match(x.nodes['#zone-metrics'].innerHTML,/NTrans \/ PTrans<strong>N\/A/);
+  assert.match(x.nodes['#zone-metrics'].innerHTML,/Signed hedge confirmation<strong>N\/A/);
+  assert.match(x.nodes['#zone-metrics'].innerHTML,new RegExp(String(data.rows.at(-1).spot)));
+  assert.match(x.nodes['#zone-result'].innerHTML,/NO TRADE/);
+  assert.equal(x.nodes['#zone-diagram'].innerHTML,'');
+  x.choose(0);
+  assert.ok(x.nodes['#zone-source'].textContent.includes(data.rows[0].date));
+});
+test('synthetic transition examples explicitly separated, conditional candidates and conflict no trade',async()=>{
+  const x=setup();await x.ok(data);
+  const mode=x.nodes['#zone-mode'];
+  for(const [value,result,position] of [['inside','No trend candidate','INSIDE'],['above','LONG momentum hypothesis','ABOVE'],['below','SHORT momentum hypothesis','BELOW'],['conflict','No confirmed candidate','ABOVE']]){
+    mode.value=value;mode.change();
+    assert.match(x.nodes['#zone-source'].textContent,/SYNTHETIC EXAMPLE/);
+    assert.ok(x.nodes['#zone-metrics'].innerHTML.includes(position));
+    assert.ok(x.nodes['#zone-result'].innerHTML.includes(result));
+    assert.match(x.nodes['#zone-result'].innerHTML,/NO TRADE/);
+    assert.match(x.nodes['#zone-diagram'].innerHTML,/Synthetic schematic/);
+  }
+  mode.value='historical';mode.change();
+  assert.match(x.nodes['#zone-source'].textContent,/HISTORICAL/);
+  assert.doesNotMatch(x.nodes['#zone-metrics'].innerHTML,/99 \/ 101/);
+  assert.equal(x.nodes['#zone-diagram'].innerHTML,'');
 });
