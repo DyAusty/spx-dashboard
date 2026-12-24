@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -93,4 +93,30 @@ test('conditional one-sided ranges, zero-touch and missing bounds never masquera
   assert.match(y.nodes['#ranges'].innerHTML,/Zero within model/);
   assert.equal((y.nodes['#ranges'].innerHTML.match(/class="interval"/g)||[]).length,1);
   assert.match(y.nodes['#coverage-warning'].textContent,/2 scenario range\(s\) unavailable/);
+});
+
+test('0DTE scope and missing coverage remain explicit; selected date updates quantity breakdown',async()=>{
+  assert.match(html,/0DTE-only inventory and intraday updates/);
+  assert.match(html,/Not separately available/);
+  assert.match(html,/SPXW weekly \/ daily expirations/);
+  assert.match(html,/Starting inventory before archive/);
+  const x=setup();await x.ok(data);
+  const last=data.rows.at(-1),first=data.rows[0];
+  assert.ok(x.nodes['#coverage-counts'].innerHTML.includes(last.unknown_inventory_qty.toLocaleString('en-US')));
+  assert.match(x.nodes['#coverage-detail'].textContent,/overall coverage remains partial/);
+  x.choose(0);
+  assert.ok(x.nodes['#coverage-counts'].innerHTML.includes((first.unknown_inventory_qty-first.unknown_inventory_unmodeled_qty).toLocaleString('en-US')));
+  assert.match(x.nodes['#coverage-detail'].textContent,/cannot be modeled/);
+  assert.ok(x.nodes['#coverage-detail'].textContent.includes(first.date));
+});
+test('unknown quantity missing, negative, inconsistent or zero remains explicit',async()=>{
+  for(const [u,m] of [[null,null],[5,7],[-2,1],[9,1.5]]){
+    const x=setup();await x.ok({rows:[{...data.rows[0],unknown_inventory_qty:u,unknown_inventory_unmodeled_qty:m}]});
+    assert.match(x.nodes['#coverage-counts'].innerHTML,/N\/A/);
+    assert.match(x.nodes['#coverage-detail'].textContent,/incomplete or inconsistent/);
+    assert.doesNotMatch(x.nodes['#coverage-counts'].innerHTML,/NaN/);
+  }
+  const x=setup();await x.ok({rows:[{...data.rows[0],unknown_inventory_qty:0,unknown_inventory_unmodeled_qty:0}]});
+  assert.equal((x.nodes['#coverage-counts'].innerHTML.match(/<strong>0<\/strong>/g)||[]).length,3);
+  assert.match(x.nodes['#coverage-detail'].textContent,/overall coverage remains partial/);
 });
