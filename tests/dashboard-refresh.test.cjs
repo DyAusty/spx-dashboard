@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(){
-  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail','#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn}
@@ -241,4 +241,23 @@ test('synthetic decision report reasons and option families match T fixtures wit
  mode.value='invalid';mode.change();
  assert.match(n['#decision-source'].textContent,/HISTORICAL/);
  assert.doesNotMatch(n['#decision-summary'].innerHTML,/LONG hypothesis/);
+});
+
+test('wall view historical selection never invents strike data; synthetic levels and distinct flip remain independent',async()=>{
+ const x=setup();await x.ok(data);
+ const n=x.nodes;assert.match(n['#wall-source'].textContent,/HISTORICAL/);
+ assert.equal((n['#wall-metrics'].innerHTML.match(/N\/A/g)||[]).length,3);
+ assert.doesNotMatch(n['#wall-charts'].innerHTML,/<svg/);
+ n['#wall-mode'].value='synthetic';n['#wall-mode'].change();
+ assert.match(n['#wall-source'].textContent,/SYNTHETIC EXAMPLE/);
+ assert.match(n['#wall-metrics'].innerHTML,/Put wall candidate<strong>98</);
+ assert.match(n['#wall-metrics'].innerHTML,/Call wall candidate<strong>102</);
+ assert.match(n['#wall-metrics'].innerHTML,/Illustrative gamma flip<strong>96\.91</);
+ assert.match(n['#wall-charts'].innerHTML,/Signed weight/);
+ assert.match(n['#wall-charts'].innerHTML,/-15\.8%/);
+ assert.match(n['#wall-charts'].innerHTML,/Not a zero crossing of the strike bars/);
+ const saved=n['#wall-metrics'].innerHTML;x.choose(0);assert.equal(n['#wall-metrics'].innerHTML,saved);
+ n['#wall-mode'].value='unknown';n['#wall-mode'].change();
+ assert.match(n['#wall-source'].textContent,new RegExp(data.rows[0].date));
+ assert.doesNotMatch(n['#wall-charts'].innerHTML,/<svg/);
 });
