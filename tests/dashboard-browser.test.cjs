@@ -12,11 +12,15 @@ const forward=fs.readFileSync(path.join(root,'data/forward-bases.json'));const v
 const detail=fs.readFileSync(path.join(root,'data/forward-detail.json'));
 const dates=JSON.parse(json).rows.map(r=>r.date).sort();
 const actual=JSON.parse(forward).bases;
+const strikeIndex=JSON.parse(fs.readFileSync(path.join(root,'data/strike-index.json')));
+const manifestPaths=new Set(['/data/strike-index.json',...strikeIndex.bases.flatMap(b=>['/'+b.file,...b.intervals.filter(e=>e.availability==='available').map(e=>'/'+e.file)])]);
+const latestStrike=strikeIndex.bases.find(b=>b.date==='2026-12-24');
+const money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{maximumFractionDigits:2});
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
- else if(p==='/data/strike-index.json'||/^\/data\/strikes\/2026-11-(23|24)\/(base|interval-(0[1-9]|1[0-9]))\.json$/.test(p)){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if(manifestPaths.has(p)&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/forward-detail.json'){res.writeHead(200,{'content-type':'application/json'});res.end(detail);}
  else if(p==='/data/forward-bases.json'){res.writeHead(200,{'content-type':'application/json'});res.end(forward);}else if(p==='/data/vol-context.json'){res.writeHead(200,{'content-type':'application/json'});res.end(vol);}
  else{res.writeHead(404);res.end();}
@@ -84,7 +88,21 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#trade-endpoint').selectOption({label:'12-08 16:15 → 12-09 16:15 NY'});await waitText(page,'#trade-net','NET +50.6m');await waitText(page,'#trade-graph','Gross BUY 232.16m');await waitText(page,'#trade-graph','Gross SELL 181.56m');await waitText(page,'#trade-coverage','2026-12-08 16:15 → 2026-12-09 16:15 NY');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');assert.match(await page.locator('#trade-action').textContent(),/NO TRADE/);await fit(page);
    await page.locator('#trade-swing48').click();await waitText(page,'#trade-check','rates');await waitText(page,'#trade-coverage','No computed endpoints yet');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');assert.equal(await page.locator('#trade-net').textContent(),'');
    await page.locator('#base-date').selectOption('2026-11-23');await waitText(page,'#trade-net','NET −52.93m');await waitText(page,'#trade-coverage','1 computed endpoint · 2026-12-18 16:15 → 2026-12-21 16:15 NY');assert.equal(await page.locator('#trade-endpoint-wrap').isVisible(),false);await fit(page);
-   await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#trade-coverage','No computed endpoints yet');assert.equal(await page.locator('#trade-net').textContent(),'');await page.locator('#trade-next').click();await waitText(page,'#trade-coverage','2026-12-28 16:15 NY');await waitText(page,'#trade-net','NET −268.72m');await waitText(page,'#trade-graph','Gross BUY 1,616.76m');await waitText(page,'#trade-graph','Gross SELL 1,885.48m');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-28');await fit(page);
+   await page.locator('#base-date').selectOption('2026-12-24');
+   if(latestStrike){
+    for(const [mode,count,day] of [['swing24',9,'2027-01-07'],['swing48',20,'2027-02-18']]){
+      await page.locator('#trade-'+mode).click();await waitText(page,'#trade-coverage',count+' computed endpoints');assert.equal(await page.locator('#trade-endpoint option').count(),count);
+      const record=latestStrike.intervals.find(e=>e.target_date===day);assert.equal(record.availability,'available');
+      const option=page.locator('#trade-endpoint option').filter({hasText:day.slice(5)+' 16:15 NY'});assert.equal(await option.count(),1);
+      await page.locator('#trade-endpoint').selectOption(await option.getAttribute('value'));
+      const interval=JSON.parse(fs.readFileSync(path.join(root,record.file)));
+      await waitText(page,'#trade-net','NET '+money(interval.total[2])+'m');await waitText(page,'#trade-net','preceding interval only');await waitText(page,'#trade-range','2303/7668 rows');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-28');assert.match(await page.locator('#trade-action').textContent(),/NO TRADE/);await fit(page);
+    }
+    await page.locator('#tab-flow').click();await page.locator('#chart-mode-levels').click();await page.locator('#strike-heat').click();await waitText(page,'#strike-source','2026-12-24');assert.ok(await page.locator('#strike-chart .heat-cell').count()>0);await fit(page);
+    await page.locator('#tab-tradefinder').click();
+   }else{await waitText(page,'#trade-coverage','No computed endpoints yet');assert.equal(await page.locator('#trade-net').textContent(),'');}
+   await page.locator('#base-date').selectOption('2026-12-23');await waitText(page,'#trade-coverage','No computed endpoints yet');assert.equal(await page.locator('#trade-net').textContent(),'');
+   await page.locator('#base-date').selectOption('2026-12-24');await page.locator('#trade-next').click();await waitText(page,'#trade-coverage','2026-12-28 16:15 NY');await waitText(page,'#trade-net','NET −268.72m');await waitText(page,'#trade-graph','Gross BUY 1,616.76m');await waitText(page,'#trade-graph','Gross SELL 1,885.48m');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-28');await fit(page);
    await page.locator('#base-date').selectOption('2026-12-23');await waitText(page,'#trade-coverage','2026-12-24 13:15 NY');await waitText(page,'#trade-net','NET −48.09m');await fit(page);
    await page.locator('#base-date').selectOption('2026-11-25');await waitText(page,'#trade-coverage','2026-11-27 13:15 NY');assert.doesNotMatch(await page.locator('#trade-net').textContent(),/\+38\.1m/);assert.equal(await page.locator('#target-date').inputValue(),'2026-11-27');await fit(page);
    await page.locator('#tab-flow').click();assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-tradefinder').isVisible(),false);
