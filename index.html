@@ -618,7 +618,7 @@ function selectTab(id){if(!tabIds.includes(id))return;for(const k of tabIds){doc
 for(const k of tabIds)document.querySelector('#tab-'+k).addEventListener('click',()=>selectTab(k));
 selectTab('flow');
 const baseEl=document.querySelector('#base-date'),baseStatus=document.querySelector('#base-status');
-let publicBases=[];
+let publicBases=[],publicForwardState="loading";
 function validatePublicBases(data){
  if(!fpKeys(data,['schema_version','kind','bases','source_scope'])||data.schema_version!==1||data.kind!=='spx_public_forward_aggregates'||data.source_scope!=='verified historical standard SPX proxy; known-at not independently verified'||!Array.isArray(data.bases)||data.bases.length>500)return null;
  let prev='';for(const b of data.bases){
@@ -716,7 +716,7 @@ function renderBase(){
  else if(day){drawVol({date:day});drawDecision({date:day});renderGreekBenchmark({date:day});}
  targetEl.disabled=!validCalendarDate(day);targetEl.min=nextDay(day);
  if(!targetChosen||!validCalendarDate(targetEl.value)||targetEl.value<=day){targetEl.value=b?nyDay(b.forward.target):'';targetChosen=false;}
- if(!b){renderExpiry(null,'No reconstructed forward data for this date.');baseStatus.textContent=day?'Forward calculation pending for '+day:'No forward data available.';renderTarget(day,b);return;}
+ if(!b){renderExpiry(null,'No reconstructed forward data for this date.');baseStatus.textContent=publicForwardState==='unavailable'?'Forward data unavailable · manual import in Hedge flow if needed.':publicForwardState==='empty'?'No reconstructed dates in this aggregate. Historical dates only.':publicForwardState==='loading'?'Loading GitHub forward data…':day?'Forward calculation pending for '+day:'No forward data available.';renderTarget(day,b);return;}
  renderExpiry(b.expiry,'GITHUB AGGREGATE ·');
  renderTarget(day,b);
  baseStatus.textContent=publicBases.length+' reconstructed dates · historical EOD · actual dealer holdings unverified';
@@ -755,7 +755,7 @@ function initBase(){
  renderBase();
 }
 baseEl.addEventListener('change',renderBase);
-fetch('data/forward-bases.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(x=>{const b=validatePublicBases(x);if(!b)throw Error('schema');publicBases=b;initBase();}).catch(()=>{publicBases=[];initBase();baseStatus.textContent='Forward data unavailable · manual import in Hedge flow if needed.';});
+fetch('data/forward-bases.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(x=>{const b=validatePublicBases(x);if(!b)throw Error('schema');publicBases=b;publicForwardState=b.length?'ready':'empty';initBase();}).catch(()=>{publicBases=[];publicForwardState='unavailable';initBase();});
 
 sel.addEventListener('change',()=>{userSelected=true;const day=rows[Number(sel.value)]?.date;if(day&&Array.from(baseEl.options).some(o=>o.value===day)){baseEl.value=day;renderBase();}else draw();});
 fetch('data/vol-context.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(p=>{const a=validateVolContext(p);if(!a)throw Error('schema');volContextRows=a;const d=baseEl.value||rows[Number(sel.value)]?.date;if(d)drawVol({date:d});}).catch(()=>{volContextRows=[];const d=baseEl.value||rows[Number(sel.value)]?.date;if(d)drawVol({date:d});});

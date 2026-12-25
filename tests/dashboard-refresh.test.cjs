@@ -603,3 +603,15 @@ test('synthetic payoff cost label is beside metrics, consistent across strategie
  for(const m of ['long_call','call_debit','iron_condor','long_straddle']){n['#payoff-mode'].value=m;n['#payoff-mode'].change();assert.equal(n['#payoff-cost'].textContent,label);}
  n['#target-next'].click();assert.equal(n['#payoff-cost'].textContent,label);assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
 });
+
+test('empty versus unavailable forward bundle stays explicit when date changes',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ for(const [payload,label] of [[{...b,bases:[]},'No reconstructed dates in this aggregate.'],[{...b,kind:'invalid'},'Forward data unavailable']]){
+  const x=setup(payload);await x.ok(data);const n=x.nodes;
+  assert.ok(n['#base-status'].textContent.includes(label));
+  n['#base-prev'].click();
+  assert.ok(n['#base-status'].textContent.includes(label));
+  assert.equal(n['#target-center'].textContent,'N/A');assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
+  assert.equal(n['#decision-ladder-amount'].textContent,'N/A');assert.doesNotMatch(n['#expiry-chart'].innerHTML,/<rect/);
+ }
+});
