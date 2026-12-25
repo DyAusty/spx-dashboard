@@ -22,6 +22,7 @@ function setup(publicData,volData){
   const sel=nodes['#scenario'];
   return {
     sel,nodes,
+    renderLadder(day,b,chosen){context.renderDecisionLadder(day,b,chosen)},
     choose(i){sel.value=i;sel.change()},
     async ok(payload){resolve({ok:true,json:async()=>payload});await new Promise(setImmediate)},
     async http(code){resolve({ok:false,status:code});await new Promise(setImmediate)},
@@ -503,14 +504,15 @@ test('decision ladder only uses exact selected base and target; no synthetic or 
  assert.match(lookup('status').textContent,/Direction uncertain/);
  assert.match(lookup('interval').innerHTML,/Conditional hedge range/);
  assert.match(lookup('coverage').textContent,/3,296\/4,923 supplied rows/);
- assert.match(lookup('reason').textContent,/No confirmed trigger/);
+ assert.equal(lookup('reason').textContent,'Direction unresolved. Verify dealer-side evidence, then price and flow.');
+ assert.equal(lookup('action').textContent,'NO TRADE');
  const earlier=lookup('amount').textContent;
  n['#decision-mode'].value='aligned';n['#decision-mode'].change();assert.equal(lookup('amount').textContent,earlier);
  n['#target-next'].click();assert.equal(lookup('amount').textContent,'N/A');assert.equal(lookup('interval').innerHTML,'');assert.equal(lookup('coverage').textContent,'');
  n['#target-prev'].click();assert.equal(lookup('amount').textContent,earlier);
  n['#base-date'].value='2026-12-10';n['#base-date'].change();n['#target-date'].value='2026-12-11';n['#target-date'].change();
  assert.equal(lookup('amount').textContent,'NET SELL −359.6 million');assert.match(lookup('status').textContent,/Direction uncertain/);
- assert.match(lookup('reason').textContent,/validated net edge/);
+ assert.match(lookup('reason').textContent,/Direction unresolved/);
  const z=setup({});await z.ok(data);assert.equal(z.nodes['#decision-ladder-amount'].textContent,'N/A');
 });
 
@@ -563,4 +565,33 @@ test('actual VIX context explains index volatility is not candidate option prici
  assert.ok(!n['#vol-result'].innerHTML.includes(note));assert.match(n['#vol-source'].textContent,/SYNTHETIC/);
  n['#vol-mode'].value='historical';n['#vol-mode'].change();
  assert.ok(n['#vol-result'].innerHTML.includes(note));
+});
+
+test('decision next check follows the selected blocker, with no action from opposite centers or same-sign bounds',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ const x=setup(b);await x.ok(data);const n=x.nodes,lookup=k=>n['#decision-ladder-'+k];
+ const assertNoTrade=(msg)=>{assert.equal(lookup('action').textContent,'NO TRADE');assert.equal(lookup('reason').textContent,msg);};
+ const uncertain='Direction unresolved. Verify dealer-side evidence, then price and flow.';
+ for(const [d,dir] of [['2026-11-23','SELL'],['2026-11-24','BUY']]){
+   n['#base-date'].value=d;n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+   assert.match(lookup('amount').textContent,new RegExp('NET '+dir));assertNoTrade(uncertain);
+ }
+ n['#target-next'].click();
+ assertNoTrade('No calculated target. Wait for the matching aggregate.');
+ for(const k of ['range','coverage'])assert.equal(lookup(k).textContent,'');
+ assert.equal(lookup('amount').textContent,'N/A');assert.equal(lookup('interval').innerHTML,'');
+ n['#target-prev'].click();assertNoTrade(uncertain);
+ n['#target-date'].value='2026-11-23';n['#target-date'].change();
+ assertNoTrade('Choose an as-of and a later target.');
+ // Test render branch directly with invented range inputs, never publish or load them as actual aggregates.
+ const base=b.bases.find(a=>a.date==='2026-11-24');
+ const stub=(low,center,high,modeled=2)=>({...base,forward:{...base.forward,coverage:{...base.forward.coverage,modeled_row_count:modeled},modeled_components:{total_joint:{low_usd:low,center_usd:center,high_usd:high}}}});
+ for(const [low,center,high] of [[1,2,3],[-3,-2,-1]]){
+   x.renderLadder(base.date,stub(low,center,high),'2026-12-01');
+   assertNoTrade('Verify point-in-time evidence, then price and flow.');
+ }
+ x.renderLadder(base.date,stub(0,1,2),'2026-12-01');assertNoTrade(uncertain);
+ x.renderLadder(base.date,stub(null,null,null,0),'2026-12-01');
+ assertNoTrade('Positioning unavailable. Check model coverage.');assert.equal(lookup('amount').textContent,'N/A');assert.equal(lookup('interval').innerHTML,'');
+ x.renderLadder('2026-11-23',base,'2026-12-01');assertNoTrade('No calculated target. Wait for the matching aggregate.');
 });
