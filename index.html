@@ -614,7 +614,8 @@ function renderGreekChart(p){
  return '<text x="8" y="'+(y+4)+'" fill="#aab8cd" font-size="16">'+labels[i]+'</text>'+(n===null?'<text x="372" y="'+(y+4)+'" fill="#aab8cd">N/A</text>':'<rect x="'+Math.min(365,x(n))+'" y="'+(y-9)+'" width="'+Math.max(1,Math.abs(x(n)-365))+'" height="18" fill="'+(n<0?'#ff8585':n>0?'#5ee0ae':'#aab8cd')+'"/><line x1="'+x(b.low_usd)+'" x2="'+x(b.high_usd)+'" y1="'+y+'" y2="'+y+'" stroke="#cbd5e1" stroke-width="2"/><text x="118" y="'+(y+4)+'" fill="'+(n<0?'#ff8585':n>0?'#5ee0ae':'#aab8cd')+'" font-size="15">'+fpMoney(n)+'</text>');}).join('')+'<text x="115" y="284" fill="#ff8585" font-size="14">SELL</text><text x="615" y="284" text-anchor="end" fill="#5ee0ae" font-size="14">BUY</text>';
 }
 const tabIds=['flow','greeks','vix','decision','history','tradefinder'];
-function selectTab(id){if(!tabIds.includes(id))return;for(const k of tabIds){document.querySelector('#panel-'+k).hidden=k!==id;document.querySelector('#tab-'+k).setAttribute('aria-pressed',String(k===id));}}
+let activeDashboardTab='flow',tradeRequest=0;
+function selectTab(id){if(!tabIds.includes(id))return;activeDashboardTab=id;for(const k of tabIds){document.querySelector('#panel-'+k).hidden=k!==id;document.querySelector('#tab-'+k).setAttribute('aria-pressed',String(k===id));}if(id==='tradefinder')renderTradeFinder(baseEl.value,publicBases.find(b=>b.date===baseEl.value));else ++tradeRequest;}
 for(const k of tabIds)document.querySelector('#tab-'+k).addEventListener('click',()=>selectTab(k));
 selectTab('flow');
 const baseEl=document.querySelector('#base-date'),baseStatus=document.querySelector('#base-status');
@@ -1176,7 +1177,66 @@ function nextSessionStatus(total,modeledRows){
    return {action:'NO TRADE · Direction unresolved',check:'Verify price/flow reaction, underlying activity and executable option liquidity.'};
  return {action:'NO TRADE · Confirmation missing',check:'Verify price/flow trigger, underlying activity and executable option liquidity.'};
 }
+// Distinguish same terminal with different preceding intervals; prefer the
+// validated daily path for identical clock pairs. Never add the two results.
+function tradeClockKey(r){return String(Date.parse(r.previous_target))+'|'+String(Date.parse(r.target));}
+function swingSources(asOf,daily,entry,mode){
+ const map=new Map();
+ for(const row of researchRows(asOf,daily,mode)){
+   if(row.kind!=='session_close')continue;
+   map.set(tradeClockKey(row),{...row,source:'daily',key:tradeClockKey(row)});
+ }
+ if(entry)for(const e of entry.intervals){
+   if(e.availability!=='available'||e.endpoint_kind!=='session_close')continue;
+   const r={...e,kind:e.endpoint_kind,source:'strike',endpoint:e,key:tradeClockKey(e)};
+   if(researchRows(asOf,[r],mode).length&&!map.has(r.key))map.set(r.key,r);
+ }
+ return [...map.values()].sort((a,b)=>Date.parse(a.target)-Date.parse(b.target)||Date.parse(a.previous_target)-Date.parse(b.previous_target));
+}
+function drawTradeInterval(r,p){
+ const net=tradeNode('net'),band=tradeNode('range'),graph=tradeNode('graph');
+ if(!p.modeled_row_count||!fpFinite(r.modeled_total.center_usd)){band.textContent='Modeled flow N/A · no modeled rows.';return;}
+ const a=r.modeled_total,money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{maximumFractionDigits:2});
+ net.textContent='Modeled NET '+money(a.center_usd)+'m · '+(tradeWindow==='next'?'fixed spot/IV':'preceding interval only');
+ band.textContent='Range '+money(a.low_usd)+' to '+money(a.high_usd)+'m · '+(a.low_usd<=0&&a.high_usd>=0?'direction unresolved':'conditional only')+' · '+p.modeled_row_count+'/'+p.supplied_row_count+' rows';
+ const max=Math.max(1,Math.abs(a.low_usd),Math.abs(a.high_usd)),x=n=>160+136*n/max;
+ graph.innerHTML='<svg viewBox="0 0 320 36" aria-hidden="true"><line x1="160" y1="8" x2="160" y2="31" stroke="#64748b" stroke-dasharray="3 3"/><line x1="'+x(a.low_usd)+'" x2="'+x(a.high_usd)+'" y1="20" y2="20" stroke="#aab8cd" stroke-width="4" stroke-linecap="round"/><circle cx="'+x(a.center_usd)+'" cy="20" r="5" fill="#79aef5"/><text x="12" y="12" font-size="10" fill="#aab8cd">SELL</text><text x="308" text-anchor="end" y="12" font-size="10" fill="#aab8cd">BUY</text></svg>';
+ graph.setAttribute('aria-label','Modeled NET '+money(a.center_usd)+' million, conditional range '+money(a.low_usd)+' to '+money(a.high_usd)+' million, no price forecast');
+ graph.hidden=false;
+}
+async function renderSwingResearch(day,b,d,token){
+ const coverage=tradeNode('coverage'),end=tradeNode('endpoint'),wrap=tradeNode('endpoint-wrap'),mode=tradeWindow;
+ const stillCurrent=()=>token===tradeRequest&&activeDashboardTab==='tradefinder'&&baseEl.value===day&&tradeWindow===mode;
+ let entry=null,indexMissing=false;
+ try{
+  const idx=await strikeIndexLoad();if(!stillCurrent())return;
+  entry=idx.bases.find(e=>e.date===day&&e.as_of===b.forward.as_of&&e.spot_ref===b.forward.scenario.spot_ref)??null;
+ }catch(e){indexMissing=true;if(!stillCurrent())return;}
+ const rows=swingSources(d.as_of,d.daily_path.intervals,entry,mode);
+ if(!rows.length){coverage.textContent=indexMissing?'Strike detail unavailable · N/A. No computed swing endpoint.':'No computed endpoints yet · N/A';return;}
+ const r=rows.find(x=>x.key===tradeEndpoint)??rows[0];tradeEndpoint=r.key;
+ if(rows.length>1){
+  for(const row of rows)end.add(new Option(nyStamp(row.previous_target).slice(5)+' → '+nyStamp(row.target).slice(5)+' NY',row.key));
+  end.value=r.key;end.disabled=false;wrap.hidden=false;
+ }
+ const label=rows.length+' computed endpoint'+(rows.length===1?'':'s')+' · '+nyStamp(r.previous_target)+' → '+nyStamp(r.target)+' NY';
+ if(r.source==='daily'){coverage.textContent=label+' · daily path';drawTradeInterval(r,d.daily_path);return;}
+ coverage.textContent=label+' · loading strike interval…';
+ try{
+  let base=strikeCache.get(entry.sha256);
+  if(!base){base=await readStrikeBase(entry);strikeCache.set(entry.sha256,base);}
+  if(!stillCurrent())return;
+  let p=strikeIntervalCache.get(r.endpoint.sha256);
+  if(!p){p=await readStrikeInterval(entry,r.endpoint,base);strikeIntervalCache.set(r.endpoint.sha256,p);}
+  if(!stillCurrent())return;
+  coverage.textContent=label+' · strike path';
+  const [buy,sell,center,radius]=p.total,modeled=p.coverage.path_modeled_rows;
+  drawTradeInterval({modeled_total:{center_usd:center,low_usd:modeled?center-radius:null,high_usd:modeled?center+radius:null}},
+    {modeled_row_count:modeled,supplied_row_count:p.coverage.live_rows});
+ }catch(e){if(stillCurrent())coverage.textContent=label+' · interval unavailable · N/A. Reopen to retry.';}
+}
 function renderTradeFinder(day,b){
+ const token=++tradeRequest;
  const src=tradeNode('base'),coverage=tradeNode('coverage'),net=tradeNode('net'),band=tradeNode('range'),check=tradeNode('check'),graph=tradeNode('graph'),end=tradeNode('endpoint'),wrap=tradeNode('endpoint-wrap');
  src.textContent=b?'Research from '+nyStamp(b.forward.as_of)+' NY':'Choose a reconstructed as-of date.';
  coverage.textContent='';net.textContent='';band.textContent='';graph.innerHTML='';graph.hidden=true;wrap.hidden=true;end.replaceChildren();end.value='';end.disabled=true;
@@ -1193,26 +1253,18 @@ function renderTradeFinder(day,b){
  if(publicDetailState!=='ready'){coverage.textContent=publicDetailState==='loading'?'Loading research coverage…':'Detail unavailable · N/A';return;}
  const d=matchingDetail(day,b);
  if(!d){coverage.textContent='No matching research base · N/A';return;}
- const rows=researchRows(d.as_of,d.daily_path.intervals,tradeWindow);
- if(!rows.length){coverage.textContent='No computed endpoints yet · N/A';return;}
- const r=selectResearchEndpoint(rows,tradeEndpoint),p=d.daily_path;
- tradeEndpoint=r.target;
  if(tradeWindow!=='next'){
-   coverage.textContent=rows.length+' computed endpoint'+(rows.length===1?'':'s')+' · '+nyStamp(r.target)+' NY'+(r.kind==='explicit_target'?' · explicit scenario':'');
-   if(rows.length>1){
-     for(const row of rows)end.add(new Option(nyStamp(row.target)+' NY'+(row.kind==='explicit_target'?' · scenario':''),row.target));
-     end.value=r.target;end.disabled=false;wrap.hidden=false;
-   }
- }else coverage.textContent='Next session · '+nyStamp(r.target)+' NY';
- if(tradeWindow==='next')setNextStatus(r.modeled_total,p.modeled_row_count);
- if(!p.modeled_row_count||!fpFinite(r.modeled_total.center_usd)){band.textContent='Modeled flow N/A · no modeled rows.';return;}
- const a=r.modeled_total,money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{maximumFractionDigits:2});
- net.textContent='Modeled NET '+money(a.center_usd)+'m · '+(tradeWindow==='next'?'fixed spot/IV':'preceding interval only');
- band.textContent='Range '+money(a.low_usd)+' to '+money(a.high_usd)+'m · '+(a.low_usd<=0&&a.high_usd>=0?'direction unresolved':'conditional only')+' · '+p.modeled_row_count+'/'+p.supplied_row_count+' rows';
- const max=Math.max(1,Math.abs(a.low_usd),Math.abs(a.high_usd)),x=n=>160+136*n/max;
- graph.innerHTML='<svg viewBox="0 0 320 36" aria-hidden="true"><line x1="160" y1="8" x2="160" y2="31" stroke="#64748b" stroke-dasharray="3 3"/><line x1="'+x(a.low_usd)+'" x2="'+x(a.high_usd)+'" y1="20" y2="20" stroke="#aab8cd" stroke-width="4" stroke-linecap="round"/><circle cx="'+x(a.center_usd)+'" cy="20" r="5" fill="#79aef5"/><text x="12" y="12" font-size="10" fill="#aab8cd">SELL</text><text x="308" text-anchor="end" y="12" font-size="10" fill="#aab8cd">BUY</text></svg>';
- graph.setAttribute('aria-label','Modeled NET '+money(a.center_usd)+' million, conditional range '+money(a.low_usd)+' to '+money(a.high_usd)+' million, no price forecast');
- graph.hidden=false;
+   if(activeDashboardTab!=='tradefinder')return;
+   coverage.textContent='Loading swing endpoints…';
+   renderSwingResearch(day,b,d,token);
+   return;
+ }
+ const rows=researchRows(d.as_of,d.daily_path.intervals,'next');
+ if(!rows.length){coverage.textContent='No computed endpoints yet · N/A';return;}
+ const r=rows[0],p=d.daily_path;
+ coverage.textContent='Next session · '+nyStamp(r.target)+' NY';
+ setNextStatus(r.modeled_total,p.modeled_row_count);
+ drawTradeInterval(r,p);
 }
 tradeNode('endpoint').addEventListener('change',()=>{tradeEndpoint=tradeNode('endpoint').value;renderTradeFinder(baseEl.value,publicBases.find(b=>b.date===baseEl.value));});
 for(const w of tradeWindows)tradeNode(w).addEventListener('click',()=>{

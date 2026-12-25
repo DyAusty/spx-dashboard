@@ -25,6 +25,7 @@ function setup(publicData,volData,detailData,strikeFetch){
     renderLadder(day,b,chosen){context.renderDecisionLadder(day,b,chosen)},
     researchRows(asOf,intervals,mode){return Array.from(context.researchRows(asOf,intervals,mode))},
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
+    swingSources(asOf,daily,entry,mode){return Array.from(context.swingSources(asOf,daily,entry,mode))},
     nextSessionStatus(total,count){return context.nextSessionStatus(total,count)},
     validateStrikeIndex(p){return context.validateStrikeIndex(p)},
     groupedStrikeExposure(p,expiry,mode){return Array.from(context.groupedStrikeExposure(p,expiry,mode))},
@@ -483,8 +484,9 @@ test('date arrows navigate archive sessions and arbitrary future calendar days; 
  assert.match(n['#vol-charts'].innerHTML,/Index term curve/);assert.match(n['#vol-charts'].innerHTML,/9D/);assert.match(n['#vol-charts'].innerHTML,/30D/);
  n['#base-next'].click();assert.equal(n['#base-date'].value,last.date);
  const target=n['#target-date'].value;n['#target-next'].click();assert.notEqual(n['#target-date'].value,target);assert.equal(n['#target-center'].textContent,'N/A');n['#target-prev'].click();assert.equal(n['#target-date'].value,target);
- const current=n['#vol-charts'].innerHTML,changed=JSON.parse(JSON.stringify(v));for(const r of changed.rows)if(r.date>last.date)r.vix_rel_prior_median=100;
- const z=setup(b,changed);await z.ok(data);assert.equal(z.nodes['#vol-charts'].innerHTML,current);
+ const comparisonDate='2026-12-21';n['#base-date'].value=comparisonDate;n['#base-date'].change();
+ const current=n['#vol-charts'].innerHTML,changed=JSON.parse(JSON.stringify(v));for(const r of changed.rows)if(r.date>comparisonDate)r.vix_rel_prior_median=100;
+ const z=setup(b,changed);await z.ok(data);z.nodes['#base-date'].value=comparisonDate;z.nodes['#base-date'].change();assert.equal(z.nodes['#vol-charts'].innerHTML,current);
  assert.doesNotMatch(n['#vol-source'].textContent,/SYNTHETIC/);
 });
 
@@ -761,7 +763,7 @@ test('Trade finder is separate: real next session coverage, local horizon switch
  n['#tab-tradefinder'].click();assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-flow'].hidden,true);
  assert.equal(n['#trade-action'].textContent,'NO TRADE · Direction unresolved');assert.match(n['#trade-check'].textContent,/price\/flow reaction, underlying activity and executable option liquidity/);assert.match(n['#trade-base'].textContent,/2026-11-24 17:00 NY/);assert.match(n['#trade-coverage'].textContent,/2026-11-25 16:15 NY/);
  assert.match(n['#trade-net'].textContent,/NET \+38\.1m/);assert.match(n['#trade-range'].textContent,/−694\.7 to \+770\.91m.*direction unresolved/);assert.equal(n['#trade-graph'].hidden,false);
- n['#trade-swing24'].click();assert.equal(n['#trade-action'].textContent,'NO TRADE · Research pending');assert.match(n['#trade-coverage'].textContent,/No computed endpoints yet · N\/A/);
+ n['#trade-swing24'].click();assert.equal(n['#trade-action'].textContent,'NO TRADE · Research pending');await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.match(n['#trade-coverage'].textContent,/No computed swing endpoint/);
  assert.equal(n['#trade-net'].textContent,'');assert.equal(n['#trade-range'].textContent,'');assert.equal(n['#trade-graph'].innerHTML,'');
  assert.equal(n['#trade-endpoint-wrap'].hidden,true);assert.equal(n['#trade-endpoint'].disabled,true);assert.equal(n['#trade-swing24']['aria-pressed'],'true');assert.equal(n['#target-date'].value,'2026-12-01');assert.equal(n['#target-center'].textContent,horizon);
  n['#trade-swing48'].click();assert.match(n['#trade-check'].textContent,/rates/);assert.equal(n['#target-date'].value,'2026-12-01');
@@ -921,4 +923,38 @@ test('flow bad hash and 503 fail closed, slow interval cannot repaint another ta
  n['#target-date'].value='2026-12-21';n['#target-date'].change();await settleStrike(()=>n['#strike-summary'].textContent.includes('NET 0'));delayed();await new Promise(r=>setTimeout(r,60));assert.match(n['#strike-summary'].textContent,/NET 0/);
  const y=setup(b,undefined,detail,url=>url.endsWith('interval-17.json')?Promise.resolve({ok:true,arrayBuffer:async()=>new TextEncoder().encode('{}').buffer}):strikeRealFetch(url));
  await y.ok(data);await new Promise(setImmediate);const z=y.nodes;z['#base-date'].value='2026-11-24';z['#base-date'].change();z['#target-date'].value='2026-12-18';z['#target-date'].change();z['#chart-mode-levels'].click();await settleStrike(()=>z['#strike-source'].textContent.includes('7,202.45'));z['#strike-flow'].click();await settleStrike(()=>z['#strike-caption'].textContent.includes('unavailable'));assert.equal(z['#strike-chart'].innerHTML,'');z['#strike-live'].click();assert.ok(z['#strike-chart'].innerHTML);
+});
+test('swing endpoint merge distinguishes preceding clock, suppresses exact duplicate, only published sessions',()=>{
+ const x=setup(),asof='2026-11-24T22:00:00+00:00',target='2026-12-08T21:15:00Z',previous='2026-12-07T21:15:00Z';
+ const daily=[{target,previous_target:previous,kind:'session_close',session:9},{target:'2026-12-09T21:15:00Z',previous_target:target,kind:'explicit_target'}];
+ const available={target:'2026-12-08T16:15:00-05:00',previous_target:'2026-12-07T16:15:00-05:00',endpoint_kind:'session_close',availability:'available'};
+ const entry={intervals:[available,{...available,previous_target:'2026-12-04T16:15:00-05:00'},{...available,target:'2026-12-09T16:15:00-05:00',availability:'computed_not_published'}]};
+ const rows=x.swingSources(asof,daily,entry,'swing24');
+ assert.equal(rows.length,2);assert.deepEqual(rows.map(r=>r.source).sort(),['daily','strike']);assert.notEqual(rows[0].key,rows[1].key);
+});
+test('actual long endpoints use exact validated preceding flow and keep global target independent; appended base fallback',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const urls=[];const x=setup(b,undefined,detail,url=>{urls.push(url);return strikeRealFetch(url)});await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/2026-12-28 16:15/);assert.match(n['#trade-net'].textContent,/NET −268\.72m/);assert.equal(urls.length,0);
+ n['#trade-swing24'].click();await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.equal(n['#trade-graph'].hidden,true);assert.equal(urls.length,1);
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+ await settleStrike(()=>n['#trade-net'].textContent.includes('NET +51.38m'));
+ assert.match(n['#trade-coverage'].textContent,/10 computed endpoints · 2026-12-07 16:15 → 2026-12-08 16:15 NY · strike path/);
+ assert.equal(n['#trade-endpoint-wrap'].hidden,false);assert.equal(n['#trade-endpoint'].options.length,10);
+ assert.equal(n['#trade-action'].textContent,'NO TRADE · Research pending');
+ const opt=n['#trade-endpoint'].options.find(o=>o.text.includes('12-09 16:15'));
+ n['#trade-endpoint'].value=opt.value;n['#trade-endpoint'].change();await settleStrike(()=>n['#trade-net'].textContent.includes('NET +50.6m'));assert.match(n['#trade-coverage'].textContent,/2026-12-08 16:15 → 2026-12-09 16:15 NY/);assert.equal(n['#target-date'].value,'2026-12-01');
+ n['#trade-swing48'].click();await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.equal(n['#trade-net'].textContent,'');
+ n['#base-date'].value='2026-11-23';n['#base-date'].change();await settleStrike(()=>n['#trade-net'].textContent.includes('NET −52.93m'));assert.match(n['#trade-coverage'].textContent,/1 computed endpoint · 2026-12-18 16:15 → 2026-12-21 16:15 NY/);assert.equal(n['#trade-endpoint-wrap'].hidden,true);
+ n['#base-date'].value='2026-12-23';n['#base-date'].change();await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.equal(n['#trade-net'].textContent,'');
+ n['#trade-next'].click();assert.match(n['#trade-coverage'].textContent,/2026-12-24 13:15/);assert.match(n['#trade-net'].textContent,/NET −48\.09m/);
+});
+test('swing late response and missing strike file cannot override valid next session',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ let delayed,fail=true;const urls=[];const x=setup(b,undefined,detail,url=>{urls.push(url);if(url==='data/strike-index.json'&&fail)return Promise.resolve({ok:false,status:503});if(url.includes('interval-'))return new Promise(r=>delayed=()=>strikeRealFetch(url).then(r));return strikeRealFetch(url)});
+ await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#tab-tradefinder'].click();n['#trade-swing24'].click();await settleStrike(()=>n['#trade-coverage'].textContent.includes('unavailable'));assert.equal(n['#trade-net'].textContent,'');
+ n['#trade-next'].click();assert.match(n['#trade-net'].textContent,/NET −268\.72m/);fail=false;
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#trade-swing24'].click();await settleStrike(()=>!!delayed);
+ n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#trade-next'].click();delayed();await new Promise(r=>setTimeout(r,60));
+ assert.match(n['#trade-net'].textContent,/NET −268\.72m/);assert.match(n['#trade-coverage'].textContent,/2026-12-28 16:15/);
 });
