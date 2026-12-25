@@ -9,15 +9,15 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function setup(publicData,volData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+function setup(publicData,volData,detailData){
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
   }]));
   let resolve,reject;
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no});
-  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
+  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/forward-detail.json'?(detailData===undefined?new Promise(()=>{}):detailData==='fail'?Promise.resolve({ok:false,status:503}):Promise.resolve({ok:true,json:async()=>detailData})):url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
@@ -655,4 +655,23 @@ test('later outcome is a collapsed History-only placeholder bound to the exact s
  assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
  const unavailable=setup({...b,bases:[]});await unavailable.ok(data);
  assert.match(unavailable.nodes['#evaluation-status'].textContent,/^N\/A/);
+});
+
+test('verified detail maps exact offset endpoint, gross interval vs direct horizon, no stale values',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+ assert.match(n['#selected-interval'].innerHTML,/BUY \+115\.28252/);assert.match(n['#selected-interval'].innerHTML,/SELL \+82\.240946/);assert.match(n['#selected-interval'].innerHTML,/NET \+33\.041574/);
+ assert.match(n['#selected-interval'].innerHTML,/2026-11-30 16:15 → 2026-12-01 09:30 NY/);assert.match(n['#target-center'].textContent,/284\.5/);
+ n['#target-date'].value='2026-11-27';n['#target-date'].change();assert.match(n['#selected-interval'].innerHTML,/259\.646999/);assert.match(n['#selected-interval'].innerHTML,/13:15 NY/);assert.equal(n['#target-center'].textContent,'N/A');
+ n['#target-date'].value='2026-11-26';n['#target-date'].change();assert.match(n['#selected-interval'].textContent,/no calculated endpoint/);assert.equal(n['#selected-interval'].innerHTML,'');
+ n['#base-date'].value='2026-12-17';n['#base-date'].change();n['#target-date'].value='2026-12-18';n['#target-date'].change();assert.match(n['#selected-interval'].innerHTML,/57,048\.500638/);
+ assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
+});
+test('bad or unavailable detail fails closed without erasing valid v1 horizon',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ for(const corrupt of ['fail',...['raw','wrongTime','gross','quantity'].map(k=>{const d=structuredClone(detail);const row=d.bases[1];if(k==='raw')row.daily_path.intervals[0].raw_id='secret';if(k==='wrongTime')row.daily_path.intervals.at(-1).target='2026-12-01T10:30:00-05:00';if(k==='gross')row.daily_path.intervals[0].modeled_total.gross_known_buy_usd=1;if(k==='quantity')row.selected_trades.buckets[0].total.raw='secret';return d;})]){
+  const x=setup(b,undefined,corrupt);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+  assert.match(n['#selected-interval'].textContent,/detail unavailable/);assert.equal(n['#selected-interval'].innerHTML,'');assert.match(n['#target-center'].textContent,/284\.5/);
+ }
 });

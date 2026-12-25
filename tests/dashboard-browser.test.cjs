@@ -9,12 +9,14 @@ const root=path.resolve(__dirname,'..');
 const index=fs.readFileSync(path.join(root,'index.html'));
 const json=fs.readFileSync(path.join(root,'data/flows.json'));
 const forward=fs.readFileSync(path.join(root,'data/forward-bases.json'));const vol=fs.readFileSync(path.join(root,'data/vol-context.json'));
+const detail=fs.readFileSync(path.join(root,'data/forward-detail.json'));
 const dates=JSON.parse(json).rows.map(r=>r.date).sort();
 const actual=JSON.parse(forward).bases;
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
+ else if(p==='/data/forward-detail.json'){res.writeHead(200,{'content-type':'application/json'});res.end(detail);}
  else if(p==='/data/forward-bases.json'){res.writeHead(200,{'content-type':'application/json'});res.end(forward);}else if(p==='/data/vol-context.json'){res.writeHead(200,{'content-type':'application/json'});res.end(vol);}
  else{res.writeHead(404);res.end();}
 });
@@ -35,6 +37,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-history').isVisible(),false);
    assert.equal(await page.locator('#expiry-chart rect').count(),actual.at(-1).expiry.buckets.filter(x=>x.modeled_rows>0).length);assert.equal(await page.locator('#expiry-manual').getAttribute('open'),null);
    assert.ok(await page.locator('#expiry-chart').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'first chart below fold');const target=actual.at(-1).forward.target.slice(0,10);assert.equal(await page.locator('#target-date').inputValue(),target);await waitText(page,'#target-center','NET');await page.locator('#target-date').fill(new Date(Date.parse(target+'T00:00:00Z')+86400000).toISOString().slice(0,10));await waitText(page,'#target-status','not calculated');assert.equal(await page.locator('#target-center').textContent(),'N/A');await page.locator('#target-date').fill(target);await waitText(page,'#target-center','NET');await page.locator('#target-next').click();await waitText(page,'#target-status','not calculated');await page.locator('#target-prev').click();await waitText(page,'#target-center','NET');await page.locator('#base-prev').click();await waitText(page,'#target-status',actual.at(-2).date);await page.locator('#base-next').click();await waitText(page,'#target-status',actual.at(-1).date);await fit(page);
+   await page.locator('#base-date').selectOption('2026-11-24');await page.locator('#target-date').fill('2026-12-01');await waitText(page,'#selected-interval','NET +33.04');await waitText(page,'#selected-interval','2026-11-30 16:15 → 2026-12-01 09:30 NY');await waitText(page,'#target-center','284.5');await fit(page);await page.locator('#target-date').fill('2026-11-27');await waitText(page,'#selected-interval','13:15 NY');assert.equal(await page.locator('#target-center').textContent(),'N/A');await page.locator('#target-date').fill('2026-11-26');await waitText(page,'#selected-interval','no calculated endpoint');await fit(page);
    await page.locator('#base-date').selectOption(actual[0].date);await waitText(page,'#expiry-source',actual[0].date);await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));
    await page.locator('#tab-greeks').click();await waitText(page,'#greek-caption',actual[0].date);await waitText(page,'#bench-context',actual[0].date);assert.equal(await page.locator('#bench-rows .bench-row').count(),3);await page.locator('#base-date').selectOption('2026-12-01');await waitText(page,'#bench-rows','958.87');assert.doesNotMatch(await page.locator('#bench-rows').textContent(),/× avg/);await page.locator('#bench-window').selectOption('10');await waitText(page,'#bench-context','5 earlier');await page.locator('#base-date').selectOption(actual[0].date);await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));await waitText(page,'#greek-caption',actual[0].date);assert.ok(await page.locator('#greek-chart rect').count()>0);await fit(page);
    await page.locator('#detail-forward > summary').click();await page.locator('#forward-demo').click();await waitText(page,'#forward-source','BUILT-IN SYNTHETIC');
