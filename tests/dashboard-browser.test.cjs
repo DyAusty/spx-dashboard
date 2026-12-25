@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
- else if(p==='/data/strike-index.json'||/^\/data\/strikes\/2026-11-(23|24)\/base\.json$/.test(p)){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if(p==='/data/strike-index.json'||/^\/data\/strikes\/2026-11-(23|24)\/(base|interval-(0[1-9]|1[0-9]))\.json$/.test(p)){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/forward-detail.json'){res.writeHead(200,{'content-type':'application/json'});res.end(detail);}
  else if(p==='/data/forward-bases.json'){res.writeHead(200,{'content-type':'application/json'});res.end(forward);}else if(p==='/data/vol-context.json'){res.writeHead(200,{'content-type':'application/json'});res.end(vol);}
  else{res.writeHead(404);res.end();}
@@ -60,6 +60,17 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#base-date').selectOption('2026-12-01');await waitText(page,'#strike-source','N/A');assert.equal(await page.locator('#strike-chart .strike-row').count(),0);await fit(page);
    await page.locator('#base-date').selectOption('2026-11-24');await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#strike-source','7,202.45');
    assert.equal(requests.filter(u=>u.includes('/data/strikes/')&&u.includes('interval-')).length,0);assert.equal(requests.filter(u=>u.includes('2026-11-23/base.json')).length,0);
+   await page.locator('#strike-focus').fill('7300');await page.locator('#strike-focus').press('Tab');await page.locator('#strike-flow').click();
+   await waitText(page,'#strike-title','Modeled interval hedge · USD m');await waitText(page,'#strike-summary','BUY +1,025.67 · SELL 0 · NET +1,025.67');await waitText(page,'#strike-source','2026-12-17 16:15 → 2026-12-18 16:15 NY');await waitText(page,'#strike-detail','2 crossing');
+   assert.ok(await page.locator('#strike-chart .strike-flow-net').count()>0);await fit(page);
+   assert.ok(await page.locator('#strike-chart').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Interval chart below first screen');
+   await page.locator('#strike-expiry-select').selectOption('2026-12-18');
+   await page.locator('#target-date').fill('2026-12-17');await waitText(page,'#strike-summary','NET −90.18');await waitText(page,'#strike-source','Reported expiry 2026-12-18');await fit(page);
+   await page.locator('#target-date').fill('2026-12-21');await waitText(page,'#strike-summary','NET 0');await waitText(page,'#strike-detail','2 expired');await fit(page);
+   assert.equal(requests.filter(u=>u.includes('/data/strikes/')&&u.includes('interval-')).length,3);
+   await page.locator('#target-date').fill('2026-12-19');await waitText(page,'#strike-caption','N/A');assert.equal(await page.locator('#strike-chart .strike-row').count(),0);
+   await page.locator('#strike-live').click();await page.locator('#strike-all').click();await waitText(page,'#strike-caption','netted live proxy');assert.ok(await page.locator('#strike-chart .strike-row').count()>0);
+   await page.locator('#strike-target').click();await page.locator('#target-date').fill('2026-12-18');
    await page.locator('#chart-mode-session').click();assert.equal(await page.locator('#strike-view').isVisible(),false);
    // Trade finder windows are independent of global target and all existing tabs.
    await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-base','2026-11-24 17:00 NY');await waitText(page,'#trade-coverage','2026-11-25 16:15 NY');await waitText(page,'#trade-net','NET +38.1m');await waitText(page,'#trade-range','direction unresolved');
