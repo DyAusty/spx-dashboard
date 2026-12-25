@@ -869,12 +869,28 @@ function researchRows(asOf, intervals, mode){
 function selectResearchEndpoint(rows,requested){
  return rows.find(r=>r.target===requested)??rows[0]??null;
 }
+// DVS-010a: conditional hedge range is not a market-direction or liquidity signal.
+function nextSessionStatus(total,modeledRows){
+ if(!Number.isInteger(modeledRows)||modeledRows<=0||!total||
+    ![total.low_usd,total.center_usd,total.high_usd].every(fpFinite)||
+    total.low_usd>total.center_usd||total.center_usd>total.high_usd)
+   return {action:'NO TRADE · Data unavailable',check:'Verify reconstructed next-session coverage and executable option liquidity.'};
+ if(total.low_usd<=0&&total.high_usd>=0)
+   return {action:'NO TRADE · Direction unresolved',check:'Verify price/flow reaction, underlying activity and executable option liquidity.'};
+ return {action:'NO TRADE · Confirmation missing',check:'Verify price/flow trigger, underlying activity and executable option liquidity.'};
+}
 function renderTradeFinder(day,b){
  const src=tradeNode('base'),coverage=tradeNode('coverage'),net=tradeNode('net'),band=tradeNode('range'),check=tradeNode('check'),graph=tradeNode('graph'),end=tradeNode('endpoint'),wrap=tradeNode('endpoint-wrap');
  src.textContent=b?'Research from '+nyStamp(b.forward.as_of)+' NY':'Choose a reconstructed as-of date.';
  coverage.textContent='';net.textContent='';band.textContent='';graph.innerHTML='';graph.hidden=true;wrap.hidden=true;end.replaceChildren();end.value='';end.disabled=true;
  const key=b?b.forward.as_of+'|'+tradeWindow:'';if(key!==tradeEndpointKey){tradeEndpointKey=key;tradeEndpoint='';}
- check.textContent=tradeChecks[tradeWindow];
+ const action=tradeNode('action');
+ const setNextStatus=(total,modeledRows)=>{
+   const status=nextSessionStatus(total,modeledRows);
+   action.textContent=status.action;check.textContent=status.check;
+ };
+ action.textContent='NO TRADE · Research pending';check.textContent=tradeChecks[tradeWindow];
+ if(tradeWindow==='next')setNextStatus(null,0);
  for(const w of tradeWindows)tradeNode(w).setAttribute('aria-pressed',String(w===tradeWindow));
  if(!validCalendarDate(day)||!b){coverage.textContent='No reconstructed base · N/A';return;}
  if(publicDetailState!=='ready'){coverage.textContent=publicDetailState==='loading'?'Loading research coverage…':'Detail unavailable · N/A';return;}
@@ -891,6 +907,7 @@ function renderTradeFinder(day,b){
      end.value=r.target;end.disabled=false;wrap.hidden=false;
    }
  }else coverage.textContent='Next session · '+nyStamp(r.target)+' NY';
+ if(tradeWindow==='next')setNextStatus(r.modeled_total,p.modeled_row_count);
  if(!p.modeled_row_count||!fpFinite(r.modeled_total.center_usd)){band.textContent='Modeled flow N/A · no modeled rows.';return;}
  const a=r.modeled_total,money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{maximumFractionDigits:2});
  net.textContent='Modeled NET '+money(a.center_usd)+'m · '+(tradeWindow==='next'?'fixed spot/IV':'preceding interval only');

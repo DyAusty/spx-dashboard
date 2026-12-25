@@ -25,6 +25,7 @@ function setup(publicData,volData,detailData){
     renderLadder(day,b,chosen){context.renderDecisionLadder(day,b,chosen)},
     researchRows(asOf,intervals,mode){return Array.from(context.researchRows(asOf,intervals,mode))},
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
+    nextSessionStatus(total,count){return context.nextSessionStatus(total,count)},
     choose(i){sel.value=i;sel.change()},
     async ok(payload){resolve({ok:true,json:async()=>payload});await new Promise(setImmediate)},
     async http(code){resolve({ok:false,status:code});await new Promise(setImmediate)},
@@ -753,9 +754,9 @@ test('Trade finder is separate: real next session coverage, local horizon switch
  n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
  const horizon=n['#target-center'].textContent;
  n['#tab-tradefinder'].click();assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-flow'].hidden,true);
- assert.match(n['#trade-check'].textContent,/underlying range\/volume and executable option liquidity; not yet verified/);assert.match(n['#trade-base'].textContent,/2026-11-24 17:00 NY/);assert.match(n['#trade-coverage'].textContent,/2026-11-25 16:15 NY/);
+ assert.equal(n['#trade-action'].textContent,'NO TRADE · Direction unresolved');assert.match(n['#trade-check'].textContent,/price\/flow reaction, underlying activity and executable option liquidity/);assert.match(n['#trade-base'].textContent,/2026-11-24 17:00 NY/);assert.match(n['#trade-coverage'].textContent,/2026-11-25 16:15 NY/);
  assert.match(n['#trade-net'].textContent,/NET \+38\.1m/);assert.match(n['#trade-range'].textContent,/−694\.7 to \+770\.91m.*direction unresolved/);assert.equal(n['#trade-graph'].hidden,false);
- n['#trade-swing24'].click();assert.match(n['#trade-coverage'].textContent,/No computed endpoints yet · N\/A/);
+ n['#trade-swing24'].click();assert.equal(n['#trade-action'].textContent,'NO TRADE · Research pending');assert.match(n['#trade-coverage'].textContent,/No computed endpoints yet · N\/A/);
  assert.equal(n['#trade-net'].textContent,'');assert.equal(n['#trade-range'].textContent,'');assert.equal(n['#trade-graph'].innerHTML,'');
  assert.equal(n['#trade-endpoint-wrap'].hidden,true);assert.equal(n['#trade-endpoint'].disabled,true);assert.equal(n['#trade-swing24']['aria-pressed'],'true');assert.equal(n['#target-date'].value,'2026-12-01');assert.equal(n['#target-center'].textContent,horizon);
  n['#trade-swing48'].click();assert.match(n['#trade-check'].textContent,/rates/);assert.equal(n['#target-date'].value,'2026-12-01');
@@ -781,8 +782,19 @@ test('Trade finder fails closed if companion unavailable, manual forward demo ne
  const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
  for(const d of ['fail',{...detail,schema_version:99}]){
   const x=setup(b,undefined,d);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
-  n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/Detail unavailable · N\/A/);
+  n['#tab-tradefinder'].click();assert.equal(n['#trade-action'].textContent,'NO TRADE · Data unavailable');assert.match(n['#trade-coverage'].textContent,/Detail unavailable · N\/A/);
   n['#trade-swing24'].click();assert.equal(n['#trade-net'].textContent,'');assert.equal(n['#trade-graph'].hidden,true);
   n['#tab-greeks'].click();n['#forward-demo'].click();n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/N\/A/);assert.equal(n['#trade-net'].textContent,'');
  }
+});
+
+test('Next-session status distinguishes missing, zero, unresolved and one-sided conditional ranges without trade or liquidity claims',()=>{
+ const x=setup(),band=(low,center,high)=>({low_usd:low,center_usd:center,high_usd:high});
+ for(const a of [null,band(-1,null,1),band(-1,5,1),band(1,0,-1),band(0,0,Infinity)])
+  assert.equal(x.nextSessionStatus(a,1).action,'NO TRADE · Data unavailable');
+ assert.equal(x.nextSessionStatus(band(0,0,0),0).action,'NO TRADE · Data unavailable');
+ for(const a of [band(-1,0,1),band(0,0,0),band(0,1,2),band(-2,-1,0)])
+  assert.equal(x.nextSessionStatus(a,1).action,'NO TRADE · Direction unresolved');
+ for(const a of [band(1,2,3),band(-3,-2,-1)])
+  assert.equal(x.nextSessionStatus(a,1).action,'NO TRADE · Confirmation missing');
 });
