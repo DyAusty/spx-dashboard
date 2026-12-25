@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData,detailData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -23,6 +23,7 @@ function setup(publicData,volData,detailData){
   return {
     sel,nodes,
     renderLadder(day,b,chosen){context.renderDecisionLadder(day,b,chosen)},
+    researchRows(asOf,intervals,mode){return Array.from(context.researchRows(asOf,intervals,mode))},
     choose(i){sel.value=i;sel.change()},
     async ok(payload){resolve({ok:true,json:async()=>payload});await new Promise(setImmediate)},
     async http(code){resolve({ok:false,status:code});await new Promise(setImmediate)},
@@ -743,4 +744,43 @@ test('real equal long and short trades net zero does not erase gross activity or
  const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#base-date'].value='2026-12-01';n['#base-date'].change();n['#target-date'].value='2028-01-21';n['#target-date'].change();
  n['#chart-mode-trades'].click();assert.match(n['#quantity-chart'].innerHTML,/2028-01-21 reported expiry · selected-day gross · long 4, short 4, net 0, unknown 2,224/);
  n['#chart-mode-live'].click();assert.match(n['#quantity-chart'].innerHTML,/2028-01-21 reported expiry · netted cumulative · long 251, short 2,655, net −2,404, unknown 9,667/);
+});
+
+test('Trade finder is separate: real next session coverage, local horizon switches, existing target and tabs preserved',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+ const horizon=n['#target-center'].textContent;
+ n['#tab-tradefinder'].click();assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-flow'].hidden,true);
+ assert.match(n['#trade-base'].textContent,/2026-11-24 17:00 NY/);assert.match(n['#trade-coverage'].textContent,/2026-11-25 16:15 NY/);
+ assert.match(n['#trade-net'].textContent,/NET \+38\.1m/);assert.match(n['#trade-range'].textContent,/−694\.7 to \+770\.91m.*direction unresolved/);assert.equal(n['#trade-graph'].hidden,false);
+ n['#trade-swing24'].click();assert.match(n['#trade-coverage'].textContent,/No computed endpoints yet · N\/A/);
+ assert.equal(n['#trade-net'].textContent,'');assert.equal(n['#trade-range'].textContent,'');assert.equal(n['#trade-graph'].innerHTML,'');
+ assert.equal(n['#trade-swing24']['aria-pressed'],'true');assert.equal(n['#target-date'].value,'2026-12-01');assert.equal(n['#target-center'].textContent,horizon);
+ n['#trade-swing48'].click();assert.match(n['#trade-check'].textContent,/rates/);assert.equal(n['#target-date'].value,'2026-12-01');
+ n['#trade-next'].click();n['#target-date'].value='2026-11-27';n['#target-date'].change();assert.match(n['#trade-coverage'].textContent,/2026-11-25 16:15/);assert.match(n['#trade-net'].textContent,/\+38\.1m/);
+ n['#base-date'].value='2026-11-25';n['#base-date'].change();assert.match(n['#trade-coverage'].textContent,/2026-11-27 13:15/);assert.doesNotMatch(n['#trade-net'].textContent,/\+38\.1m/);
+ n['#tab-flow'].click();assert.equal(n['#panel-flow'].hidden,false);assert.equal(n['#panel-tradefinder'].hidden,true);assert.equal(n['#base-date'].value,'2026-11-25');assert.equal(n['#target-date'].value,'2026-11-27');
+ assert.match(html,/id="trade-action">NO TRADE · Research pending/);
+});
+
+test('Trade finder window boundaries use NY calendar days and only actual supplied endpoint rows',()=>{
+ const x=setup(),asOf='2026-11-24T22:00:00+00:00';
+ const mk=(d,kind='session_close',session=2)=>({target:d,kind,session});
+ const rows=[mk('2026-11-25T21:15:00Z','session_close',1),mk('2026-12-08T02:00:00Z'),mk('2026-12-08T21:15:00Z'),mk('2026-12-21T21:15:00Z'),mk('2026-12-22T21:15:00Z'),mk('2027-01-19T21:15:00Z','explicit_target',null),mk('2027-01-20T21:15:00Z')];
+ assert.deepEqual(x.researchRows(asOf,rows,'next'),[rows[0]]);
+ assert.deepEqual(x.researchRows(asOf,rows,'swing24'),[rows[2],rows[3]]);
+ assert.deepEqual(x.researchRows(asOf,rows,'swing48'),[rows[4],rows[5]]);
+ assert.deepEqual(x.researchRows(asOf,[mk('2026-11-25T15:00:00Z','explicit_target',null)],'next'),[]);
+ assert.deepEqual(x.researchRows(asOf,[mk('2026-11-24T23:00:00Z','session_close',1)],'next'),[]);
+});
+
+test('Trade finder fails closed if companion unavailable, manual forward demo never supplies candidates',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ for(const d of ['fail',{...detail,schema_version:99}]){
+  const x=setup(b,undefined,d);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+  n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/Detail unavailable · N\/A/);
+  n['#trade-swing24'].click();assert.equal(n['#trade-net'].textContent,'');assert.equal(n['#trade-graph'].hidden,true);
+  n['#tab-greeks'].click();n['#forward-demo'].click();n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/N\/A/);assert.equal(n['#trade-net'].textContent,'');
+ }
 });
