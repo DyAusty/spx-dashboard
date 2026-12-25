@@ -3,7 +3,15 @@ on:
   workflow_dispatch:
   push:
     branches: [Main]
-    paths: ['index.html', 'tests/dashboard-*.test.cjs', '.github/workflows/dashboard-browser-check.yml']
+    paths:
+      - 'index.html'
+      - 'tests/dashboard-*.test.cjs'
+      - '.github/workflows/dashboard-browser-check.yml'
+      - 'data/strike-index.json'
+      - 'data/strikes/**'
+      - 'data/forward-*.json'
+      - 'data/vol-context.json'
+      - 'data/flows.json'
 permissions:
   contents: read
 concurrency:
