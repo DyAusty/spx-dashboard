@@ -48,6 +48,11 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await waitText(page,'#strike-summary','long 346 · short 1,529 · net −1,183 · unknown 7,476');
    await waitText(page,'#strike-detail','Call L 346 / S 0 / U 2,468 · Put L 0 / S 1,529 / U 5,008');await fit(page);
    assert.equal(await page.locator('#strike-chart .strike-row').count(),12);
+   await page.locator('#strike-gex').click();await waitText(page,'#strike-title','GEX · USD m per +1% SPX');await waitText(page,'#strike-summary','GEX −58.72 · range −449.74 to +332.3 · 2/2 modeled');await waitText(page,'#strike-caption','Opposite local hedge for +1% SPX: +58.72');assert.ok(await page.locator('#strike-chart .strike-greek-range').count()>0);await fit(page);
+   assert.ok(await page.locator('#strike-chart').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Greek chart below first screen');
+   await page.locator('#strike-dex').click();await waitText(page,'#strike-title','DEX · USD m');await waitText(page,'#strike-summary','DEX +734.13 · range −2,073.52 to +3,541.78');await fit(page);
+   await page.locator('#strike-focus').fill('200');await page.locator('#strike-focus').press('Tab');await waitText(page,'#strike-summary','DEX N/A · 0/1 modeled');await fit(page);
+   await page.locator('#strike-focus').fill('7300');await page.locator('#strike-focus').press('Tab');await page.locator('#strike-live').click();await waitText(page,'#strike-summary','long 346 · short 1,529');await fit(page);
    await page.locator('#strike-chart [data-strike="7300"]').focus();await page.keyboard.press('Enter');await waitText(page,'#strike-summary','7,300');
    await page.locator('#strike-trades').click();await waitText(page,'#strike-summary','long 539 · short 1,105 · net −566 · unknown 2,041');await fit(page);
    assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');

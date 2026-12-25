@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData,detailData,strikeFetch){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','source','summary','detail','caption','focus','reset','chart','live','trades','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -27,6 +27,7 @@ function setup(publicData,volData,detailData,strikeFetch){
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
     nextSessionStatus(total,count){return context.nextSessionStatus(total,count)},
     validateStrikeIndex(p){return context.validateStrikeIndex(p)},
+    groupedStrikeExposure(p,expiry,mode){return Array.from(context.groupedStrikeExposure(p,expiry,mode))},
     validateStrikeBase(p,b){return context.validateStrikeBase(p,b)},
     choose(i){sel.value=i;sel.change()},
     async ok(payload){resolve({ok:true,json:async()=>payload});await new Promise(setImmediate)},
@@ -844,4 +845,38 @@ test('strike schema and hash reject malformed source, 503 clears chart, reopen r
  delayedResolve();await new Promise(r=>setTimeout(r,40));assert.match(n['#strike-source'].textContent,/7,202.45/);
  const y=setup(b,undefined,detail,url=>url.endsWith('2026-11-24/base.json')?Promise.resolve({ok:true,arrayBuffer:async()=>new TextEncoder().encode(JSON.stringify(base)).buffer}):strikeRealFetch(url));
  await y.ok(data);await new Promise(setImmediate);y.nodes['#base-date'].value='2026-11-24';y.nodes['#base-date'].change();y.nodes['#chart-mode-levels'].click();await settleStrike(()=>y.nodes['#strike-source'].textContent.includes('unavailable'));assert.equal(y.nodes['#strike-chart'].innerHTML,'');
+});
+
+test('strike Greek grouping models only covered signed rows, sums disjoint expiry/right radii and distinguishes null from zero',()=>{
+ const x=setup(),base=JSON.parse(fs.readFileSync(path.join(root,'data/strikes/2026-11-24/base.json')));
+ const r=x.groupedStrikeExposure(base,'2026-12-18','gex').find(r=>r.strike===7300);
+ assert.ok(Math.abs(r.center+58720369.00499999)<1e-4);
+ assert.ok(Math.abs(r.radius-391021264.5195708)<1e-4);
+ assert.equal(r.modeled,2);assert.equal(r.total,2);
+ const d=x.groupedStrikeExposure(base,'2026-12-18','dex').find(r=>r.strike===7300);
+ assert.ok(Math.abs(d.center-734131019.4421146)<1e-4);
+ assert.ok(Math.abs(d.radius-2807653256.925842)<1e-4);
+ const missing=x.groupedStrikeExposure(base,'2026-12-18','gex').find(r=>r.strike===200);
+ assert.equal(missing.center,null);assert.equal(missing.radius,null);assert.equal(missing.modeled,0);assert.ok(missing.total>0);
+ const modelRow=(date,right,total,modeled,center,radius)=>[date,7300,right,0,0,0,0,0,0,0,0,total,modeled,center,radius,center,radius,modeled,null];
+ const toy={rows:[modelRow('2026-12-18','call',2,1,100,50),modelRow('2026-12-18','put',1,1,-100,20),modelRow('2026-12-21','call',1,0,null,null)]};
+ const t=x.groupedStrikeExposure(toy,null,'gex')[0];assert.equal(t.center,0);assert.equal(t.radius,70);assert.equal(t.modeled,2);assert.equal(t.total,4);
+ assert.equal(x.groupedStrikeExposure(toy,'2026-12-21','gex')[0].center,null);
+});
+test('real GEX and DEX modes show exact strike center and conditional range, no extra fetch or false hedge direction',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const urls=[];const x=setup(b,undefined,detail,url=>{urls.push(url);return strikeRealFetch(url)});await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-18';n['#target-date'].change();
+ n['#chart-mode-levels'].click();await settleStrike(()=>n['#strike-source'].textContent.includes('7,202.45'));
+ n['#strike-target'].click();n['#strike-focus'].value='7300';n['#strike-focus'].change();n['#strike-gex'].click();
+ assert.match(n['#strike-title'].textContent,/GEX · USD m per \+1% SPX/);
+ assert.match(n['#strike-summary'].textContent,/7,300 · GEX −58\.72 · range −449\.74 to \+332\.3 · 2\/2 modeled/);
+ assert.match(n['#strike-caption'].textContent,/Opposite local hedge for \+1% SPX: \+58\.72 .*not a future order/);
+ assert.ok(n['#strike-chart'].innerHTML.includes('strike-greek-range'));
+ assert.equal(n['#strike-gex']['aria-pressed'],'true');assert.equal(n['#strike-live']['aria-pressed'],'false');
+ n['#strike-dex'].click();assert.match(n['#strike-title'].textContent,/DEX · USD m$/);assert.match(n['#strike-summary'].textContent,/DEX \+734\.13 · range −2,073\.52 to \+3,541\.78 · 2\/2 modeled/);assert.doesNotMatch(n['#strike-caption'].textContent,/Opposite local hedge/);
+ n['#strike-focus'].value='200';n['#strike-focus'].change();assert.match(n['#strike-summary'].textContent,/DEX N\/A · 0\/1 modeled/);
+ n['#strike-focus'].value='7300';n['#strike-focus'].change();n['#strike-live'].click();assert.match(n['#strike-title'].textContent,/option contracts/);assert.match(n['#strike-summary'].textContent,/long 346.*short 1,529/);
+ assert.deepEqual(urls,['data/strike-index.json','data/strikes/2026-11-24/base.json']);
+ n['#strike-gex'].click();n['#target-date'].value='2026-12-19';n['#target-date'].change();await settleStrike(()=>n['#strike-caption'].textContent.includes('N/A'));assert.equal(n['#strike-summary'].textContent,'');assert.equal(n['#strike-chart'].innerHTML,'');
 });
