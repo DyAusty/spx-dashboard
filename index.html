@@ -1266,15 +1266,29 @@ function swingSources(asOf,daily,entry,mode){
  }
  return [...map.values()].sort((a,b)=>Date.parse(a.target)-Date.parse(b.target)||Date.parse(a.previous_target)-Date.parse(b.previous_target));
 }
+function tradeKnownGross(a){
+ const buy=a.gross_known_buy_usd,sell=a.gross_known_sell_usd;
+ return fpFinite(buy)&&fpFinite(sell)&&buy>=0&&sell>=0&&fpClose(buy-sell,a.center_usd)?{buy,sell}:null;
+}
 function drawTradeInterval(r,p){
  const net=tradeNode('net'),band=tradeNode('range'),graph=tradeNode('graph');
- if(!p.modeled_row_count||!fpFinite(r.modeled_total.center_usd)){band.textContent='Modeled flow N/A · no modeled rows.';return;}
+ if(!p.modeled_row_count||!fpFinite(r.modeled_total.center_usd)){
+   net.textContent='';band.textContent='Modeled flow N/A · no modeled rows.';graph.innerHTML='';graph.setAttribute('aria-label','Modeled flow unavailable');graph.hidden=true;return;
+ }
  const a=r.modeled_total,money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{maximumFractionDigits:2});
  net.textContent='Modeled NET '+money(a.center_usd)+'m · '+(tradeWindow==='next'?'fixed spot/IV':'preceding interval only');
  band.textContent='Range '+money(a.low_usd)+' to '+money(a.high_usd)+'m · '+(a.low_usd<=0&&a.high_usd>=0?'direction unresolved':'conditional only')+' · '+p.modeled_row_count+'/'+p.supplied_row_count+' rows';
  const max=Math.max(1,Math.abs(a.low_usd),Math.abs(a.high_usd)),x=n=>160+136*n/max;
- graph.innerHTML='<svg viewBox="0 0 320 36" aria-hidden="true"><line x1="160" y1="8" x2="160" y2="31" stroke="#64748b" stroke-dasharray="3 3"/><line x1="'+x(a.low_usd)+'" x2="'+x(a.high_usd)+'" y1="20" y2="20" stroke="#aab8cd" stroke-width="4" stroke-linecap="round"/><circle cx="'+x(a.center_usd)+'" cy="20" r="5" fill="#79aef5"/><text x="12" y="12" font-size="10" fill="#aab8cd">SELL</text><text x="308" text-anchor="end" y="12" font-size="10" fill="#aab8cd">BUY</text></svg>';
- graph.setAttribute('aria-label','Modeled NET '+money(a.center_usd)+' million, conditional range '+money(a.low_usd)+' to '+money(a.high_usd)+' million, no price forecast');
+ const g=tradeKnownGross(a),mag=n=>money(n).replace(/^\+/,'');
+ let gross='<text x="160" y="12" text-anchor="middle" font-size="10" fill="#aab8cd">Known gross BUY / SELL N/A</text>';
+ let grossAria='Known gross BUY and SELL unavailable';
+ if(g){
+   const scale=Math.max(1,g.buy,g.sell),w=n=>136*n/scale;
+   gross='<text x="12" y="12" font-size="11" fill="#ff8585">Gross SELL '+mag(g.sell)+'m</text><text x="308" y="12" text-anchor="end" font-size="11" fill="#5ee0ae">Gross BUY '+mag(g.buy)+'m</text><rect class="trade-gross-sell" x="'+(160-w(g.sell))+'" y="17" width="'+w(g.sell)+'" height="7" rx="2" fill="#ff8585"/><rect class="trade-gross-buy" x="160" y="17" width="'+w(g.buy)+'" height="7" rx="2" fill="#5ee0ae"/>';
+   grossAria='Modeled known gross BUY '+mag(g.buy)+' million, SELL '+mag(g.sell)+' million';
+ }
+ graph.innerHTML='<svg viewBox="0 0 320 52" aria-hidden="true">'+gross+'<line x1="160" y1="15" x2="160" y2="49" stroke="#64748b" stroke-dasharray="3 3"/><line x1="'+x(a.low_usd)+'" x2="'+x(a.high_usd)+'" y1="41" y2="41" stroke="#aab8cd" stroke-width="4" stroke-linecap="round"/><circle cx="'+x(a.center_usd)+'" cy="41" r="5" fill="#79aef5"/><text x="12" y="35" font-size="9" fill="#aab8cd">NET range</text></svg>';
+ graph.setAttribute('aria-label',grossAria+'; modeled NET '+money(a.center_usd)+' million, conditional range '+money(a.low_usd)+' to '+money(a.high_usd)+' million, no price forecast');
  graph.hidden=false;
 }
 async function renderSwingResearch(day,b,d,token){
@@ -1304,7 +1318,7 @@ async function renderSwingResearch(day,b,d,token){
   if(!stillCurrent())return;
   coverage.textContent=label+' · strike path';
   const [buy,sell,center,radius]=p.total,modeled=p.coverage.path_modeled_rows;
-  drawTradeInterval({modeled_total:{center_usd:center,low_usd:modeled?center-radius:null,high_usd:modeled?center+radius:null}},
+  drawTradeInterval({modeled_total:{center_usd:center,gross_known_buy_usd:buy,gross_known_sell_usd:sell,low_usd:modeled?center-radius:null,high_usd:modeled?center+radius:null}},
     {modeled_row_count:modeled,supplied_row_count:p.coverage.live_rows});
  }catch(e){if(stillCurrent())coverage.textContent=label+' · interval unavailable · N/A. Reopen to retry.';}
 }
@@ -1312,7 +1326,7 @@ function renderTradeFinder(day,b){
  const token=++tradeRequest;
  const src=tradeNode('base'),coverage=tradeNode('coverage'),net=tradeNode('net'),band=tradeNode('range'),check=tradeNode('check'),graph=tradeNode('graph'),end=tradeNode('endpoint'),wrap=tradeNode('endpoint-wrap');
  src.textContent=b?'Research from '+nyStamp(b.forward.as_of)+' NY':'Choose a reconstructed as-of date.';
- coverage.textContent='';net.textContent='';band.textContent='';graph.innerHTML='';graph.hidden=true;wrap.hidden=true;end.replaceChildren();end.value='';end.disabled=true;
+ coverage.textContent='';net.textContent='';band.textContent='';graph.innerHTML='';graph.setAttribute('aria-label','Modeled flow unavailable');graph.hidden=true;wrap.hidden=true;end.replaceChildren();end.value='';end.disabled=true;
  const key=b?b.forward.as_of+'|'+tradeWindow:'';if(key!==tradeEndpointKey){tradeEndpointKey=key;tradeEndpoint='';}
  const action=tradeNode('action');
  const setNextStatus=(total,modeledRows)=>{

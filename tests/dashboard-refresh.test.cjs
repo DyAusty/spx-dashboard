@@ -27,6 +27,8 @@ function setup(publicData,volData,detailData,strikeFetch){
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
     swingSources(asOf,daily,entry,mode){return Array.from(context.swingSources(asOf,daily,entry,mode))},
     nextSessionStatus(total,count){return context.nextSessionStatus(total,count)},
+    tradeKnownGross(total){return context.tradeKnownGross(total)},
+    drawTradeInterval(row,path){return context.drawTradeInterval(row,path)},
     validateStrikeIndex(p){return context.validateStrikeIndex(p)},
     groupedStrikeExposure(p,expiry,mode){return Array.from(context.groupedStrikeExposure(p,expiry,mode))},
     heatmapCells(p){return context.heatmapCells(p)},
@@ -936,7 +938,7 @@ test('swing endpoint merge distinguishes preceding clock, suppresses exact dupli
 test('actual long endpoints use exact validated preceding flow and keep global target independent; appended base fallback',async()=>{
  const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
  const urls=[];const x=setup(b,undefined,detail,url=>{urls.push(url);return strikeRealFetch(url)});await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
- n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/2026-12-28 16:15/);assert.match(n['#trade-net'].textContent,/NET −268\.72m/);assert.equal(urls.length,0);
+ n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/2026-12-28 16:15/);assert.match(n['#trade-net'].textContent,/NET −268\.72m/);assert.match(n['#trade-graph'].innerHTML,/Gross SELL 1,885\.48m/);assert.match(n['#trade-graph'].innerHTML,/Gross BUY 1,616\.76m/);assert.equal(urls.length,0);
  n['#trade-swing24'].click();await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.equal(n['#trade-graph'].hidden,true);assert.equal(urls.length,1);
  n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
  await settleStrike(()=>n['#trade-net'].textContent.includes('NET +51.38m'));
@@ -944,7 +946,7 @@ test('actual long endpoints use exact validated preceding flow and keep global t
  assert.equal(n['#trade-endpoint-wrap'].hidden,false);assert.equal(n['#trade-endpoint'].options.length,10);
  assert.equal(n['#trade-action'].textContent,'NO TRADE · Research pending');
  const opt=n['#trade-endpoint'].options.find(o=>o.text.includes('12-09 16:15'));
- n['#trade-endpoint'].value=opt.value;n['#trade-endpoint'].change();await settleStrike(()=>n['#trade-net'].textContent.includes('NET +50.6m'));assert.match(n['#trade-coverage'].textContent,/2026-12-08 16:15 → 2026-12-09 16:15 NY/);assert.equal(n['#target-date'].value,'2026-12-01');
+ n['#trade-endpoint'].value=opt.value;n['#trade-endpoint'].change();await settleStrike(()=>n['#trade-net'].textContent.includes('NET +50.6m'));assert.match(n['#trade-coverage'].textContent,/2026-12-08 16:15 → 2026-12-09 16:15 NY/);assert.match(n['#trade-graph'].innerHTML,/Gross SELL 181\.56m/);assert.match(n['#trade-graph'].innerHTML,/Gross BUY 232\.16m/);assert.equal(n['#target-date'].value,'2026-12-01');
  n['#trade-swing48'].click();await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.equal(n['#trade-net'].textContent,'');
  n['#base-date'].value='2026-11-23';n['#base-date'].change();await settleStrike(()=>n['#trade-net'].textContent.includes('NET −52.93m'));assert.match(n['#trade-coverage'].textContent,/1 computed endpoint · 2026-12-18 16:15 → 2026-12-21 16:15 NY/);assert.equal(n['#trade-endpoint-wrap'].hidden,true);
  n['#base-date'].value='2026-12-23';n['#base-date'].change();await settleStrike(()=>n['#trade-coverage'].textContent.includes('N/A'));assert.equal(n['#trade-net'].textContent,'');
@@ -987,4 +989,17 @@ test('heatmap exact actual focus and local expiry preserves global dates, no int
  n['#base-date'].value='2026-12-24';n['#base-date'].change();await settleStrike(()=>n['#strike-source'].textContent.includes('N/A'));
  assert.equal(n['#strike-summary'].textContent,'');assert.equal(n['#strike-chart'].innerHTML,'');assert.equal(n['#strike-expiry-select'].disabled,true);
  n['#tab-tradefinder'].click();await settleStrike(()=>n['#trade-net'].textContent.includes('268.72'));
+});
+
+test('Trade finder gross values are supplied, not inferred; zero vs unavailable and stale clearing',()=>{
+ const x=setup(),g=x.nodes['#trade-graph'],p={modeled_row_count:1,supplied_row_count:1};
+ const row={center_usd:0,low_usd:0,high_usd:0,gross_known_buy_usd:0,gross_known_sell_usd:0};
+ x.drawTradeInterval({modeled_total:row},p);
+ assert.match(g.innerHTML,/Gross SELL 0m/);assert.match(g.innerHTML,/Gross BUY 0m/);
+ for(const invalid of [{...row,gross_known_buy_usd:null},{...row,gross_known_buy_usd:-10},{...row,gross_known_buy_usd:10}]){
+  assert.equal(x.tradeKnownGross(invalid),null);x.drawTradeInterval({modeled_total:invalid},p);
+  assert.match(g.innerHTML,/Known gross BUY \/ SELL N\/A/);assert.doesNotMatch(g.innerHTML,/trade-gross-buy/);
+ }
+ x.drawTradeInterval({modeled_total:row},{...p,modeled_row_count:0});
+ assert.equal(g.hidden,true);assert.equal(g.innerHTML,'');assert.equal(g['aria-label'],'Modeled flow unavailable');
 });
