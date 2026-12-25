@@ -263,7 +263,7 @@ function drawRealVol(s,source,charts,result){
  charts.innerHTML='<div class="vol-curves"><div class="payoff-chart-wrap"><h3>Index term curve (normalized)</h3><svg viewBox="0 0 360 160" role="img" aria-label="VIX index tenors relative to 30-day VIX">'+line+pts+'</svg></div>'+trend+'</div>';
  const shape=r.vix3m_rel_vix===null?'Tenor shape unavailable':r.vix3m_rel_vix<1?'Inverted curve · near-term risk elevated':r.vix3m_rel_vix>1?'Upward curve · longer-term IV higher':'Flat curve';
  const vv=r.vvix_rel_prior_median===null?'VVIX context unavailable':r.vvix_rel_prior_median>1?'VVIX above prior median':'VVIX at/below prior median';
- result.innerHTML='<strong>'+shape+'</strong><p>'+vv+'. Regime context, not a directional signal.</p>';
+ result.innerHTML='<strong>'+shape+'</strong><p>'+vv+'. Regime context, not a directional signal. VIX describes index volatility; it does not price this option.</p>';
  return true;
 }
 

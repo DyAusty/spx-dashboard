@@ -545,3 +545,22 @@ test('range and expansion teaching choices reuse only the existing fictional pay
  n['#payoff-mode'].value='long_put';n['#payoff-mode'].change();assert.equal(range['aria-pressed'],'false');assert.equal(expansion['aria-pressed'],'false');
  assert.equal((html.match(/id="payoff-chart"/g)||[]).length,1);
 });
+
+test('actual VIX context explains index volatility is not candidate option pricing',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8')),v=JSON.parse(fs.readFileSync(path.join(root,'data/vol-context.json'),'utf8'));
+ const x=setup(b,v);await x.ok(data);const n=x.nodes;
+ const note='VIX describes index volatility; it does not price this option.';
+ for(const base of [b.bases[0],b.bases.at(-1)]){
+   n['#base-date'].value=base.date;n['#base-date'].change();
+   assert.match(n['#vol-source'].textContent,new RegExp(base.date));
+   assert.ok(n['#vol-result'].innerHTML.includes(note));
+   assert.equal(n['#vol-result'].innerHTML.split(note).length,2);
+   assert.match(n['#decision-evidence'].innerHTML,/Relative IV/);
+   assert.match(n['#decision-evidence'].innerHTML,/No justified IV-versus-expected-move assessment/);
+   assert.match(n['#decision-result'].innerHTML,/NO TRADE/);
+ }
+ n['#vol-mode'].value='mixed';n['#vol-mode'].change();
+ assert.ok(!n['#vol-result'].innerHTML.includes(note));assert.match(n['#vol-source'].textContent,/SYNTHETIC/);
+ n['#vol-mode'].value='historical';n['#vol-mode'].change();
+ assert.ok(n['#vol-result'].innerHTML.includes(note));
+});
