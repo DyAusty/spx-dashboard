@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData,detailData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -713,4 +713,34 @@ test('synthetic two endpoints on one NY date remain distinct and terminal instan
  assert.match(n['#session-chart'].innerHTML,/data-endpoint="2026-12-02T16:15:00-05:00"/);
  assert.match(n['#session-chart'].innerHTML,/class="session-row selected" data-endpoint="2026-12-02T17:00:00-05:00"/);
  assert.match(n['#selected-interval'].innerHTML,/16:15 → 2026-12-02 17:00 NY/);
+});
+
+test('actual trade/live quantities by reported expiry share scale and stay separate',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-18';n['#target-date'].change();
+ n['#chart-mode-trades'].click();assert.equal(n['#quantity-view'].hidden,false);assert.equal(n['#session-view'].hidden,true);
+ assert.match(n['#quantity-summary'].textContent,/Long 84,565 · Short 119,052 · NET −34,487 · Unknown 346,720/);
+ assert.match(n['#quantity-chart'].innerHTML,/data-expiry="2026-12-18"/);assert.match(n['#quantity-chart'].innerHTML,/long 35,974, short 36,401, net −427, unknown 106,883/);
+ assert.match(n['#quantity-chart'].innerHTML,/class="quantity-row selected" data-expiry="2026-12-18"/);
+ const scale=n['#quantity-chart'].innerHTML.match(/±([0-9,]+) contracts/)[1];
+ n['#chart-mode-live'].click();assert.match(n['#quantity-summary'].textContent,/Long 102,435 · Short 144,993 · NET −42,558 · Unknown 797,641/);
+ assert.match(n['#quantity-chart'].innerHTML,/long 29,731, short 38,065, net −8,334, unknown 253,600/);assert.equal(n['#quantity-chart'].innerHTML.match(/±([0-9,]+) contracts/)[1],scale);
+ assert.equal(n['#target-date'].value,'2026-12-18');assert.match(n['#quantity-comment'].textContent,/not observed dealer holdings/);
+ n['#base-date'].value='2026-11-23';n['#base-date'].change();assert.doesNotMatch(n['#quantity-summary'].textContent,/797,641/);
+ n['#chart-mode-session'].click();assert.equal(n['#quantity-view'].hidden,true);assert.equal(n['#session-view'].hidden,false);
+});
+test('quantity totals and selected/prior/current reconciliation fail closed',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ for(const mutate of [d=>{d.bases[1].selected_trades.total.unknown_side_qty+=1;d.bases[1].selected_trades.total.traded_qty+=1;},
+  d=>{const row=d.bases[1].cumulative_live.buckets[0].current_live;row.call.unknown_side_qty+=1;row.total.unknown_side_qty+=1;d.bases[1].cumulative_live.current_live.unknown_side_qty+=1;},
+  d=>{d.bases[1].selected_trades.buckets[0].total.dealer_long_proxy_rows+=1;d.bases[1].selected_trades.buckets[0].total.trade_rows+=1;}]){
+   const k=structuredClone(detail);mutate(k);const x=setup(b,undefined,k);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#chart-mode-live'].click();assert.match(n['#quantity-source'].textContent,/Quantity N\/A/);assert.equal(n['#quantity-chart'].innerHTML,'');assert.match(n['#target-center'].textContent,/NET/);
+ }
+});
+
+test('real equal long and short trades net zero does not erase gross activity or surviving inventory',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#base-date'].value='2026-12-01';n['#base-date'].change();n['#target-date'].value='2028-01-21';n['#target-date'].change();
+ n['#chart-mode-trades'].click();assert.match(n['#quantity-chart'].innerHTML,/2028-01-21 reported expiry · selected-day gross · long 4, short 4, net 0, unknown 2,224/);
+ n['#chart-mode-live'].click();assert.match(n['#quantity-chart'].innerHTML,/2028-01-21 reported expiry · netted cumulative · long 251, short 2,655, net −2,404, unknown 9,667/);
 });
