@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData,detailData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -674,4 +674,43 @@ test('bad or unavailable detail fails closed without erasing valid v1 horizon',a
   const x=setup(b,undefined,corrupt);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
   assert.match(n['#selected-interval'].textContent,/detail unavailable/);assert.equal(n['#selected-interval'].innerHTML,'');assert.match(n['#target-center'].textContent,/284\.5/);
  }
+});
+
+test('actual session path chart uses independent ranges, exact endpoint highlight and expiry once',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+ assert.equal(n['#session-view'].hidden,false);assert.equal(n['#expiry-view'].hidden,true);
+ let chart=n['#session-chart'].innerHTML;assert.equal((chart.match(/class="session-net-bar"/g)||[]).length,4);assert.equal((chart.match(/class="session-band"/g)||[]).length,4);
+ assert.match(chart,/class="session-row selected" data-endpoint="2026-12-01T09:30:00-05:00"/);
+ assert.match(chart,/2026-11-30 16:15 → 2026-12-01 09:30 NY/);assert.match(n['#session-comment'].textContent,/separate scales/);
+ n['#target-date'].value='2026-11-27';n['#target-date'].change();assert.match(n['#session-chart'].innerHTML,/class="session-row selected" data-endpoint="2026-11-27T13:15:00-05:00"/);assert.match(n['#target-status'].textContent,/direct horizon not calculated/);
+ n['#target-date'].value='2026-11-26';n['#target-date'].change();assert.doesNotMatch(n['#session-chart'].innerHTML,/session-row selected/);assert.match(n['#session-comment'].textContent,/Selected endpoint N\/A/);
+ n['#base-date'].value='2026-12-17';n['#base-date'].change();n['#target-date'].value='2026-12-18';n['#target-date'].change();
+ assert.equal(n['#session-expiry-details'].hidden,false);assert.match(n['#session-expiry-summary'].textContent,/534 modeled/);assert.match(n['#session-expiry-text'].textContent,/Expiry NET \+28,050\.28; surviving NET −35\.88/);assert.match(n['#session-chart'].innerHTML,/28,014\.4/);
+ assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
+ n['#chart-mode-expiry'].click();assert.equal(n['#session-view'].hidden,true);assert.equal(n['#expiry-view'].hidden,false);assert.equal(n['#target-date'].value,'2026-12-18');
+ n['#chart-mode-session'].click();assert.equal(n['#session-view'].hidden,false);
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+ assert.equal(n['#session-expiry-details'].hidden,true);assert.equal(n['#session-expiry-text'].textContent,'');
+});
+test('session chart fails closed on missing companion while expiry remains selectable',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),x=setup(b,undefined,'fail');await x.ok(data);await new Promise(setImmediate);
+ const n=x.nodes;assert.match(n['#session-source'].textContent,/detail unavailable/);assert.equal(n['#session-chart'].innerHTML,'');
+ n['#chart-mode-expiry'].click();assert.match(n['#expiry-chart'].innerHTML,/Settlement/);
+});
+
+test('synthetic two endpoints on one NY date remain distinct and terminal instant selected',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ // Invented additional endpoint after actual session close for layout/selection only.
+ const k=b.bases.findIndex(x=>x.date==='2026-12-01'),f=b.bases[k].forward,d=detail.bases[k],p=d.daily_path;
+ const endpoint='2026-12-02T22:00:00+00:00';const first=p.intervals[0],tail=structuredClone(first);
+ f.target=endpoint;f.elapsed_seconds+=2700;d.target=endpoint;p.target=endpoint;
+ for(const g of ['modeled_total','modeled_surviving','modeled_expiry_interval'])for(const j of Object.keys(first[g])){first[g][j]/=2;tail[g][j]/=2;}
+ tail.kind='explicit_target';tail.session=null;tail.previous_target=first.target;tail.target='2026-12-02T17:00:00-05:00';tail.elapsed_seconds+=2700;tail.increment_seconds=2700;p.intervals.push(tail);
+ const x=setup(b,undefined,detail);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;n['#base-date'].value='2026-12-01';n['#base-date'].change();n['#target-date'].value='2026-12-02';n['#target-date'].change();
+ assert.equal((n['#session-chart'].innerHTML.match(/class="session-net-bar"/g)||[]).length,2);
+ assert.match(n['#session-chart'].innerHTML,/data-endpoint="2026-12-02T16:15:00-05:00"/);
+ assert.match(n['#session-chart'].innerHTML,/class="session-row selected" data-endpoint="2026-12-02T17:00:00-05:00"/);
+ assert.match(n['#selected-interval'].innerHTML,/16:15 → 2026-12-02 17:00 NY/);
 });
