@@ -968,7 +968,7 @@ st('focus').addEventListener('change',()=>{strikeFocus=st('focus').value===''?nu
 st('reset').addEventListener('click',()=>{strikeFocus=null;st('focus').value='';if(strikeBase)drawStrikeLevels();});
 function focusStrikeEvent(e){
  const g=e.target?.closest?.('[data-strike]');if(!g)return;
- strikeFocus=Number(g.getAttribute('data-strike'));st('focus').value=String(strikeFocus);drawStrikeLevels();if(e.type==='keydown')strikeChart.querySelector('[data-strike=+strikeFocus+]').focus();
+ strikeFocus=Number(g.getAttribute('data-strike'));st('focus').value=String(strikeFocus);drawStrikeLevels();if(e.type==='keydown')Array.from(strikeChart.querySelectorAll('[data-strike]')).find(row=>Number(row.getAttribute('data-strike'))===strikeFocus)?.focus();
 }
 strikeChart.addEventListener('click',focusStrikeEvent);
 strikeChart.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();focusStrikeEvent(e);}});
