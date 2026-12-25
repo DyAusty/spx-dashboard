@@ -606,7 +606,7 @@ init();
 
 function renderGreekChart(p){
  const chart=document.querySelector('#greek-chart'),caption=document.querySelector('#greek-caption');
- chart.innerHTML='';caption.textContent=p?'As-of '+p.as_of.slice(0,10)+' · target '+p.target.slice(0,10)+' · '+p.coverage.modeled_row_count+' / '+p.coverage.supplied_row_count+' modeled rows':'No calculated scenario for selected base.';
+ chart.innerHTML='';caption.textContent=p?nyWindow(p)+' · '+p.coverage.modeled_row_count+' / '+p.coverage.supplied_row_count+' modeled rows':'No calculated scenario for selected base.';
  if(!p)return;
  const keys=['gamma_price_only','charm_time_only','vanna_iv_only','interaction','expiry_unwind','total_joint'],labels=['Gamma','Charm','Vanna','Interaction','Expiry','Total joint'];
  const scale=Math.max(1,...keys.flatMap(k=>[Math.abs(p.modeled_components[k].low_usd??0),Math.abs(p.modeled_components[k].high_usd??0)])),x=n=>365+250*n/scale;
@@ -632,6 +632,8 @@ const targetStatus=document.querySelector('#target-status'),targetCenter=documen
 let targetChosen=false;
 function validCalendarDate(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const ts=Date.parse(s+'T00:00:00Z');return Number.isFinite(ts)&&new Date(ts).toISOString().slice(0,10)===s;}
 function nyDay(iso){const p=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(iso));const parts=Object.fromEntries(p.map(x=>[x.type,x.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
+function nyStamp(iso){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));return nyDay(iso)+' '+p.hour+':'+p.minute+(p.second==='00'?'':':'+p.second);}
+function nyWindow(f){return nyStamp(f.as_of)+' → '+nyStamp(f.target)+' NY';}
 function nextDay(s){return validCalendarDate(s)?new Date(Date.parse(s+'T00:00:00Z')+86400000).toISOString().slice(0,10):'';}
 function targetMoney(n){return !fpFinite(n)?'N/A':(n<0?'−':n>0?'+':'')+(Math.abs(n)/1e6).toLocaleString('en-US',{maximumFractionDigits:1});}
 // DVS-002b: isolated invented shapes, never derived from the selected market date.
@@ -668,6 +670,7 @@ function renderDecisionLadder(day,b,chosen){
  el('reason').textContent=valid?'No calculated target. Wait for the matching aggregate.':'Choose an as-of and a later target.';
  if(!valid||!b||b.date!==day||chosen!==nyDay(b.forward.target))return;
  const f=b.forward,m=f.modeled_components.total_joint,r=rangeDirection(m.low_usd,m.center_usd,m.high_usd);
+ el('date').textContent=nyWindow(f)+' · as-of scenario';
  if(!r.valid||!f.coverage.modeled_row_count){
    el('status').textContent='No modeled rows. Missing is not zero.';
    el('reason').textContent='Positioning unavailable. Check model coverage.';return;
@@ -691,20 +694,20 @@ function renderTarget(day,b){
  if(!b){targetStatus.textContent=day+' → '+chosen+' · base reconstruction pending.';renderForward(null,'No calculated scenario for this date.');return;}
  const f=b.forward,available=nyDay(f.target);
  if(chosen!==available){
-   targetStatus.textContent=day+' → '+chosen+' · not calculated for this target.';
+   targetStatus.textContent=nyStamp(f.as_of)+' NY → '+chosen+' · not calculated for this target.';
    const bucket=b.expiry.buckets.find(x=>nyDay(x.settlement)===chosen);
-   targetRange.textContent=bucket&&bucket.modeled_rows?'Expiry-only allocation: '+targetMoney(bucket.modeled_base_hedge_release.center_usd)+' million (not daily total).':'Computed target: '+available+' only. No daily prediction inferred.';
+   targetRange.textContent=bucket&&bucket.modeled_rows?'Expiry-only allocation: '+targetMoney(bucket.modeled_base_hedge_release.center_usd)+' million (not daily total). '+nyStamp(bucket.settlement)+' NY.':'Computed target: '+nyStamp(f.target)+' NY only. No daily prediction inferred.';
    renderForward(null,'No calculated scenario for this target date.');return;
  }
  const m=f.modeled_components.total_joint;
- targetStatus.textContent=day+' → '+chosen+' · modeled net hedge to target (millions) · gross BUY/SELL pending';
+ targetStatus.textContent=nyWindow(f)+' · modeled net hedge to target (millions)';
  const n=m.center_usd;
  if(fpFinite(n)){
    const dir=n>0?'BUY':n<0?'SELL':'ZERO';
    targetCenter.textContent='NET '+dir+' '+targetMoney(n);
    targetCenter.className=n>0?'pos':n<0?'neg':'muted';
    targetRange.textContent='Range '+targetMoney(m.low_usd)+' to '+targetMoney(m.high_usd)+
-     (m.low_usd<=0&&m.high_usd>=0?' · direction uncertain.':'.')+' Spot '+f.scenario.spot_change_pct+'%, IV '+f.scenario.iv_shift_pp+' pp. Target '+f.target+' UTC.';
+     (m.low_usd<=0&&m.high_usd>=0?' · direction uncertain.':'.')+' Spot '+f.scenario.spot_change_pct+'%, IV '+f.scenario.iv_shift_pp+' pp. Gross BUY/SELL pending.';
  }else{targetRange.textContent='No modeled rows. Missing is not zero.';}
  renderForward(f,'GITHUB AGGREGATE · verified calculation, historical availability unverified.');
 }

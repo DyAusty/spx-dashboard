@@ -499,7 +499,7 @@ test('decision ladder only uses exact selected base and target; no synthetic or 
  const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
  const x=setup(b);await x.ok(data);const n=x.nodes,lookup=k=>n['#decision-ladder-'+k];
  n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
- assert.match(lookup('date').textContent,/2026-11-24 → 2026-12-01/);
+ assert.match(lookup('date').textContent,/2026-11-24 17:00 → 2026-12-01 09:30 NY/);
  assert.equal(lookup('amount').textContent,'NET BUY +284.5 million');
  assert.match(lookup('status').textContent,/Direction uncertain/);
  assert.match(lookup('interval').innerHTML,/Conditional hedge range/);
@@ -613,5 +613,23 @@ test('empty versus unavailable forward bundle stays explicit when date changes',
   assert.ok(n['#base-status'].textContent.includes(label));
   assert.equal(n['#target-center'].textContent,'N/A');assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
   assert.equal(n['#decision-ladder-amount'].textContent,'N/A');assert.doesNotMatch(n['#expiry-chart'].innerHTML,/<rect/);
+ }
+});
+
+test('forecast labels use the exact NY cutoff and endpoint, not an assumed cash close',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ const x=setup(b);await x.ok(data);const n=x.nodes;
+ for(const [base,target,label] of [
+ ['2026-11-23','2026-12-01','2026-11-23 17:00 → 2026-12-01 09:30 NY'],
+ ['2026-11-25','2026-11-27','2026-11-25 17:00 → 2026-11-27 13:15 NY'],
+ ['2026-12-01','2026-12-02','2026-12-01 17:00 → 2026-12-02 16:15 NY']]){
+  n['#base-date'].value=base;n['#base-date'].change();n['#target-date'].value=target;n['#target-date'].change();
+  for(const k of ['#target-status','#greek-caption','#decision-ladder-date'])assert.ok(n[k].textContent.includes(label),k+': '+n[k].textContent);
+  assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
+  n['#target-next'].click();
+  assert.match(n['#target-status'].textContent,/not calculated/);
+  assert.ok(!n['#target-status'].textContent.includes(label));
+  assert.ok(!n['#decision-ladder-date'].textContent.includes(label));
+  assert.equal(n['#target-center'].textContent,'N/A');assert.match(n['#greek-caption'].textContent,/No calculated scenario/);
  }
 });

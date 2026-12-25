@@ -49,7 +49,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
    const pending=dates.find(d=>!actual.some(b=>b.date===d));if(pending){await page.locator('#base-date').selectOption(pending);await waitText(page,'#greek-caption','No calculated scenario');assert.equal(await page.locator('#greek-chart rect').count(),0);}
    await page.locator('#tab-flow').click();if(pending)await waitText(page,'#expiry-source','No reconstructed');
-   await page.locator('#base-date').selectOption(actual[0].date);await waitText(page,'#expiry-source',actual[0].date);
+   await page.locator('#base-date').selectOption(actual[0].date);await waitText(page,'#expiry-source',actual[0].date);await page.locator('#target-date').fill('2026-12-01');await waitText(page,'#target-status','2026-11-23 17:00 → 2026-12-01 09:30 NY');await fit(page);await page.locator('#base-date').selectOption('2026-11-25');await page.locator('#target-date').fill('2026-11-27');await waitText(page,'#target-status','2026-11-25 17:00 → 2026-11-27 13:15 NY');await fit(page);await page.locator('#base-date').selectOption(actual[0].date);await page.locator('#target-date').fill('2026-12-01');
    await page.locator('#expiry-manual > summary').click();
    // Only already approved public aggregate data; emulate private local envelope.
    const expiry={...actual[0].expiry,visibility:'private_only'};
