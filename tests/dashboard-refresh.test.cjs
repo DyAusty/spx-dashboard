@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -512,4 +512,22 @@ test('decision ladder only uses exact selected base and target; no synthetic or 
  assert.equal(lookup('amount').textContent,'NET SELL −359.6 million');assert.match(lookup('status').textContent,/Direction uncertain/);
  assert.match(lookup('reason').textContent,/validated net edge/);
  const z=setup({});await z.ok(data);assert.equal(z.nodes['#decision-ladder-amount'].textContent,'N/A');
+});
+
+test('support teaching toggle uses two distinct invented paths, resets on both date selectors',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ const x=setup(b);await x.ok(data);const n=x.nodes,toggle=n['#support-illustration-toggle'],panel=n['#support-illustration'];
+ assert.equal(panel.hidden,true);assert.equal(panel.innerHTML,'');
+ const amount=n['#decision-ladder-amount'].textContent;
+ toggle.click();assert.equal(panel.hidden,false);assert.equal(toggle['aria-expanded'],'true');
+ assert.match(panel.innerHTML,/SYNTHETIC ILLUSTRATION ONLY/);
+ assert.equal((panel.innerHTML.match(/<svg/g)||[]).length,2);
+ assert.equal((panel.innerHTML.match(/class="teaching-action">NO TRADE/g)||[]).length,2);
+ assert.match(panel.innerHTML,/Continue below.*Reclaim above/);
+ assert.match(panel.innerHTML,/Invented level/);assert.match(panel.innerHTML,/stroke-dasharray="6 3"/);
+ assert.doesNotMatch(panel.innerHTML,/2026-\d\d-\d\d/);
+ assert.equal(n['#decision-ladder-amount'].textContent,amount);
+ n['#target-next'].click();assert.equal(panel.innerHTML,'');assert.equal(panel.hidden,true);assert.equal(toggle['aria-expanded'],'false');
+ toggle.click();n['#base-prev'].click();assert.equal(panel.innerHTML,'');assert.equal(panel.hidden,true);
+ toggle.click();toggle.click();assert.equal(panel.innerHTML,'');
 });
