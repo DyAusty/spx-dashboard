@@ -9,15 +9,15 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function setup(publicData,volData,detailData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+function setup(publicData,volData,detailData,strikeFetch){
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','source','summary','detail','caption','focus','reset','chart','live','trades','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
   }]));
   let resolve,reject;
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no});
-  const context={document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/forward-detail.json'?(detailData===undefined?new Promise(()=>{}):detailData==='fail'?Promise.resolve({ok:false,status:503}):Promise.resolve({ok:true,json:async()=>detailData})):url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
+  const context={crypto:require('node:crypto').webcrypto,TextDecoder,document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url.startsWith('data/strike')?(strikeFetch?strikeFetch(url):Promise.reject(Error('strike test not configured'))):url==='data/forward-detail.json'?(detailData===undefined?new Promise(()=>{}):detailData==='fail'?Promise.resolve({ok:false,status:503}):Promise.resolve({ok:true,json:async()=>detailData})):url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
@@ -26,6 +26,8 @@ function setup(publicData,volData,detailData){
     researchRows(asOf,intervals,mode){return Array.from(context.researchRows(asOf,intervals,mode))},
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
     nextSessionStatus(total,count){return context.nextSessionStatus(total,count)},
+    validateStrikeIndex(p){return context.validateStrikeIndex(p)},
+    validateStrikeBase(p,b){return context.validateStrikeBase(p,b)},
     choose(i){sel.value=i;sel.change()},
     async ok(payload){resolve({ok:true,json:async()=>payload});await new Promise(setImmediate)},
     async http(code){resolve({ok:false,status:code});await new Promise(setImmediate)},
@@ -797,4 +799,49 @@ test('Next-session status distinguishes missing, zero, unresolved and one-sided 
   assert.equal(x.nextSessionStatus(a,1).action,'NO TRADE · Direction unresolved');
  for(const a of [band(1,2,3),band(-3,-2,-1)])
   assert.equal(x.nextSessionStatus(a,1).action,'NO TRADE · Confirmation missing');
+});
+
+function strikeRealFetch(url){
+ const raw=fs.readFileSync(path.join(root,url));
+ return Promise.resolve({ok:true,json:async()=>JSON.parse(raw),arrayBuffer:async()=>raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)});
+}
+async function settleStrike(predicate){for(let i=0;i<80;i++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}assert.fail('strike view did not settle');}
+test('real strike price levels lazy load exact base, selectable expiry/strike, quantity modes and missing date',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const urls=[];const x=setup(b,undefined,detail,url=>{urls.push(url);return strikeRealFetch(url)});await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ assert.deepEqual(urls,[]);n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#target-date'].value='2026-12-18';n['#target-date'].change();
+ n['#chart-mode-levels'].click();await settleStrike(()=>n['#strike-source'].textContent.includes('7202.45')||n['#strike-source'].textContent.includes('7,202.45'));assert.equal(n['#strike-view'].hidden,false);assert.equal(n['#quantity-view'].hidden,true);
+ assert.deepEqual(urls,['data/strike-index.json','data/strikes/2026-11-24/base.json']);assert.match(n['#strike-caption'].textContent,/Showing 12 of/);
+ n['#strike-target'].click();n['#strike-focus'].value='7300';n['#strike-focus'].change();
+ assert.match(n['#strike-summary'].textContent,/7,300.*long 346.*short 1,529.*net −1,183.*unknown 7,476/);
+ assert.match(n['#strike-detail'].textContent,/Call L 346 \/ S 0 \/ U 2,468 · Put L 0 \/ S 1,529 \/ U 5,008/);
+ n['#strike-trades'].click();assert.match(n['#strike-summary'].textContent,/long 539.*short 1,105.*net −566.*unknown 2,041/);
+ assert.equal(n['#target-date'].value,'2026-12-18');assert.match(n['#strike-caption'].textContent,/Spot outside visible strikes/);
+ n['#target-date'].value='2026-12-19';n['#target-date'].change();await settleStrike(()=>n['#strike-caption'].textContent.includes('N/A'));assert.equal(n['#strike-chart'].innerHTML,'');
+ n['#base-date'].value='2026-12-01';n['#base-date'].change();await settleStrike(()=>n['#strike-source'].textContent.includes('N/A'));assert.equal(n['#strike-summary'].textContent,'');assert.equal(n['#strike-chart'].innerHTML,'');
+ n['#chart-mode-session'].click();assert.equal(n['#strike-view'].hidden,true);assert.equal(n['#session-view'].hidden,false);
+});
+test('strike schema and hash reject malformed source, 503 clears chart, reopen recovers, late base never paints',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const idx=JSON.parse(fs.readFileSync(path.join(root,'data/strike-index.json'))),base=JSON.parse(fs.readFileSync(path.join(root,idx.bases[1].file)));
+ const ctl=setup();assert.ok(ctl.validateStrikeIndex(idx));assert.ok(ctl.validateStrikeBase(base,idx.bases[1]));
+ assert.equal(ctl.validateStrikeIndex({...idx,extra:'raw'}),null);
+ assert.equal(ctl.validateStrikeIndex({...idx,bases:[{...idx.bases[0],file:'https://example.com/raw'}]}),null);
+ for(const p of [{...base,columns:base.columns.slice(1)},{...base,rows:[...base.rows.slice(0,-1),[...base.rows.at(-1),'raw']]},{...base,coverage:{...base.coverage,live_rows:0}}])
+  assert.equal(ctl.validateStrikeBase(p,idx.bases[1]),null);
+ let failure=true;let delayedResolve;
+ const x=setup(b,undefined,detail,url=>{
+  if(url.endsWith('2026-11-23/base.json'))return new Promise(r=>delayedResolve=()=>strikeRealFetch(url).then(r));
+  if(failure&&url.endsWith('2026-11-24/base.json'))return Promise.resolve({ok:false,status:503});
+  return strikeRealFetch(url);
+ });await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();n['#chart-mode-levels'].click();
+ await settleStrike(()=>n['#strike-source'].textContent.includes('unavailable'));assert.equal(n['#strike-chart'].innerHTML,'');
+ failure=false;n['#chart-mode-session'].click();n['#chart-mode-levels'].click();
+ await settleStrike(()=>n['#strike-source'].textContent.includes('7,202.45'));
+ n['#base-date'].value='2026-11-23';n['#base-date'].change();await settleStrike(()=>!!delayedResolve);
+ n['#base-date'].value='2026-11-24';n['#base-date'].change();await settleStrike(()=>n['#strike-source'].textContent.includes('7,202.45'));
+ delayedResolve();await new Promise(r=>setTimeout(r,40));assert.match(n['#strike-source'].textContent,/7,202.45/);
+ const y=setup(b,undefined,detail,url=>url.endsWith('2026-11-24/base.json')?Promise.resolve({ok:true,arrayBuffer:async()=>new TextEncoder().encode(JSON.stringify(base)).buffer}):strikeRealFetch(url));
+ await y.ok(data);await new Promise(setImmediate);y.nodes['#base-date'].value='2026-11-24';y.nodes['#base-date'].change();y.nodes['#chart-mode-levels'].click();await settleStrike(()=>y.nodes['#strike-source'].textContent.includes('unavailable'));assert.equal(y.nodes['#strike-chart'].innerHTML,'');
 });
