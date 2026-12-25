@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData){
-  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['flow','greeks','vix','decision','history'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -632,4 +632,27 @@ test('forecast labels use the exact NY cutoff and endpoint, not an assumed cash 
   assert.ok(!n['#decision-ladder-date'].textContent.includes(label));
   assert.equal(n['#target-center'].textContent,'N/A');assert.match(n['#greek-caption'].textContent,/No calculated scenario/);
  }
+});
+
+
+test('later outcome is a collapsed History-only placeholder bound to the exact selected window',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
+ assert.match(html,/<div id="panel-history"[\s\S]*?<details class="detail-group" id="detail-evaluation"><summary>Later outcome · evaluation only<\/summary>/);
+ assert.equal((html.match(/id="detail-evaluation"/g)||[]).length,1);
+ assert.match(html,/Later observations are separate from the forecast/);
+ const x=setup(b);await x.ok(data);const n=x.nodes;
+ n['#base-date'].value='2026-11-23';n['#base-date'].change();n['#target-date'].value='2026-12-01';n['#target-date'].change();
+ assert.equal(n['#evaluation-window'].textContent,'2026-11-23 17:00 → 2026-12-01 09:30 NY');
+ assert.match(n['#evaluation-status'].textContent,/^N\/A · No independently timestamped SPX outcome/);
+ const before=n['#target-center'].textContent;assert.match(before,/NET/);
+ n['#target-next'].click();assert.equal(n['#evaluation-window'].textContent,'2026-11-23 → 2026-12-02');
+ assert.match(n['#evaluation-status'].textContent,/No calculated scenario/);assert.equal(n['#target-center'].textContent,'N/A');
+ n['#target-prev'].click();assert.equal(n['#target-center'].textContent,before);
+ n['#base-date'].value='2026-11-25';n['#base-date'].change();n['#target-date'].value='2026-11-27';n['#target-date'].change();
+ assert.equal(n['#evaluation-window'].textContent,'2026-11-25 17:00 → 2026-11-27 13:15 NY');
+ assert.match(n['#evaluation-status'].textContent,/No independently timestamped SPX outcome/);
+ n['#target-date'].value='2026-11-25';n['#target-date'].change();assert.match(n['#evaluation-status'].textContent,/No valid evaluation window/);
+ assert.equal(n['#decision-ladder-action'].textContent,'NO TRADE');
+ const unavailable=setup({...b,bases:[]});await unavailable.ok(data);
+ assert.match(unavailable.nodes['#evaluation-status'].textContent,/^N\/A/);
 });
