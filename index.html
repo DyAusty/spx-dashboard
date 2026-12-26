@@ -729,7 +729,7 @@ function replayClear(reason){
 function replaySetActive(on){
  replayActive=on;replayNode('view').hidden=!on;replayNode('history').hidden=on;replayNode('open').hidden=on;
  document.querySelector('#global-head').hidden=on;document.querySelector('#base-status').hidden=on;
- if(!on){++replayLoadEpoch;replayClear('Choose a private replay JSON file.');replayNode('file').value='';}
+ if(!on){++replayLoadEpoch;paperResetExercise(true);replayClear('Choose a private replay JSON file.');replayNode('file').value='';}
 }
 function renderReplayPrefix(){
  const s=replaySelected(),t=replayNode('time').value,cursor=replayCursor(s);
@@ -767,7 +767,7 @@ function paperClearDraft(){
  ++paperEpoch;paperPending=false;paperAction=null;
  for(const k of paperFields)paperNode(k).value='';
 }
-function paperResetExercise(){paperSessions=new Map();paperView=null;paperClearDraft();renderPaper(null,null);}
+function paperResetExercise(discard=false){if(discard)paperSessions=new Map();paperView=null;paperClearDraft();renderPaper(null,null);}
 function paperSession(s,cursor){
  if(!s||cursor===null||!replayEnvelope)return null;
  const key=s.date+'|'+replayEnvelope.source.ibkr_csv_sha256+'|'+s.bars_sha256+'|'+replayEnvelope.source.forward_base_sha256;

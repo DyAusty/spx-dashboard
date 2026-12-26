@@ -1136,3 +1136,11 @@ test('Paper frozen prefix remains invariant to mutated future bars with differen
  const a=await openPaper(e),b=await openPaper(changed);paperForm(a,'short');paperForm(b,'short');await a.paperFreeze();await b.paperFreeze();
  const x=a.paperRecords()[0],y=b.paperRecords()[0];assert.notEqual(x.session_bars_sha256,y.session_bars_sha256);assert.deepEqual(JSON.parse(JSON.stringify({...x,session_bars_sha256:null})),JSON.parse(JSON.stringify({...y,session_bars_sha256:null})));assert.equal(a.nodes['#replay-paper-record'].textContent,b.nodes['#replay-paper-record'].textContent);
 });
+test('Paper same-source reimport preserves the watermark and attempts; explicit exit is a new exercise',async()=>{
+ const e=syntheticReplay(),x=await openPaper(e),n=x.nodes,f={size:10000,text:async()=>JSON.stringify(e)};
+ n['#replay-next'].click();paperForm(x);await x.paperFreeze();assert.equal(x.paperRecords().length,1);
+ await x.replayFile(f);assert.equal(n['#replay-paper-record'].textContent,'');assert.match(n['#replay-paper-state'].textContent,/Review only/);assert.equal(n['#replay-paper-long'].disabled,true);
+ await x.replayFile({size:2,text:async()=>'{}'});assert.equal(n['#replay-paper-box'].hidden,true);await x.replayFile(f);assert.match(n['#replay-paper-state'].textContent,/Review only/);
+ n['#replay-next'].click();assert.match(n['#replay-paper-record'].textContent,/LONG · 09:31 NY/);assert.equal(x.paperRecords().length,1);
+ n['#replay-exit'].click();n['#replay-open'].click();await x.replayFile(f);assert.equal(x.paperRecords().length,0);assert.equal(n['#replay-paper-long'].disabled,false);
+});
