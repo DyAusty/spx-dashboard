@@ -1183,10 +1183,10 @@ test('Paper terminal unlock, journal and marker visibility follow cursor; no loo
  replayCustom(e,0,[s.bars[0],[a,400,448,396,440,20],[a+60000,440,444,432,436,30],[a+120000,436,440,430,436,30]]);
  const x=await openPaper(e),n=x.nodes,chart=n['#replay-chart'],res=n['#replay-paper-result'],journal=n['#replay-paper-journal'];
  paperForm(x);await x.paperFreeze();assert.match(res.textContent,/Waiting/);assert.doesNotMatch(chart.innerHTML,/replay-paper-marker/);
- n['#replay-next'].click();assert.match(res.textContent,/TARGET · \+9\.50 pts net/);assert.equal((chart.innerHTML.match(/class="replay-paper-marker"/g)||[]).length,2);assert.match(chart['aria-label'],/Assumed entry.*Assumed exit/);assert.equal(n['#replay-paper-short'].disabled,false);
+ n['#replay-next'].click();assert.match(res.textContent,/TARGET · \+9\.50 pts net/);assert.equal((chart.innerHTML.match(/class="replay-paper-marker"/g)||[]).length,2);assert.match(chart['aria-label'],/Assumed entry.*Assumed exit/);assert.match(n['#replay-chart-message'].textContent,/E = entry · X = exit/);assert.equal(n['#replay-paper-short'].disabled,false);
  paperForm(x,'short');await x.paperFreeze();assert.equal(x.paperRecords().length,2);assert.match(journal.textContent,/09:30 NY · LONG · TARGET.*\n09:31 NY · SHORT · Waiting/);
  n['#replay-next'].click();assert.match(res.textContent,/SHORT · OPEN/);assert.equal(n['#replay-paper-long'].disabled,true);
- const terminalLine=journal.textContent.split('\n')[0];n['#replay-time'].value='09:30';n['#replay-time'].change();assert.match(res.textContent,/LONG · Waiting/);assert.doesNotMatch(journal.textContent,/SHORT|TARGET/);assert.doesNotMatch(chart.innerHTML,/replay-paper-marker/);assert.equal(n['#replay-paper-long'].disabled,true);
+ const terminalLine=journal.textContent.split('\n')[0];n['#replay-time'].value='09:30';n['#replay-time'].change();assert.match(res.textContent,/LONG · Waiting/);assert.doesNotMatch(journal.textContent,/SHORT|TARGET/);assert.doesNotMatch(chart.innerHTML,/replay-paper-marker/);assert.doesNotMatch(n['#replay-chart-message'].textContent,/E = entry/);assert.equal(n['#replay-paper-long'].disabled,true);
  n['#replay-time'].value='09:32';n['#replay-time'].change();assert.equal(journal.textContent.split('\n')[0],terminalLine);assert.match(res.textContent,/SHORT · OPEN/);
 });
 test('Paper visible outcome and journal invariant to every later candle and context mutation',async()=>{
