@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
 function setup(publicData,volData,detailData,strikeFetch){
-  const nodes=Object.fromEntries(['#global-head',...['open','exit','view','history','file','day','time','status','prefix','source','context','prev','next','play','reset','chart','chart-message',...['box','long','short','skip','state','form','trade-fields','skip-fields','setup','reason','invalidation','stop','target','slip','fee','skip-reason','risk','freeze','record'].map(k=>'paper-'+k)].map(k=>'#replay-'+k),'#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','flow','heat','expiry-select','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#global-head',...['open','exit','view','history','file','day','time','status','prefix','source','context','prev','next','play','reset','chart','chart-message',...['box','long','short','skip','state','form','trade-fields','skip-fields','setup','reason','invalidation','stop','target','slip','fee','skip-reason','risk','freeze','record','result','result-detail','detail-wrap','journal-wrap','journal'].map(k=>'paper-'+k)].map(k=>'#replay-'+k),'#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','flow','heat','expiry-select','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -22,7 +22,7 @@ function setup(publicData,volData,detailData,strikeFetch){
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
-    sel,nodes,paperFreeze:()=>context.paperFreeze(),paperRecords:()=>vm.runInNewContext('Array.from(paperSessions.values()).flatMap(s=>Array.from(s.records.values()))',context),paperRecord:(s,r)=>context.paperRecord(s,r),paperSession:()=>vm.runInNewContext('paperSession(replaySelected(),replayCursor(replaySelected()))',context),setDigest:f=>{context.replayDigest=f},tickReplay(){for(const fn of [...timers.values()])fn()},timerCount(){return timers.size}, validateReplay:e=>context.validateReplay(e), replayFile:f=>context.loadReplayFile(f),
+    sel,nodes,paperFreeze:()=>context.paperFreeze(),paperOutcome:(s,r,c)=>context.paperOutcome(s,r,c),paperRecords:()=>vm.runInNewContext('Array.from(paperSessions.values()).flatMap(s=>Array.from(s.records.values()))',context),paperRecord:(s,r)=>context.paperRecord(s,r),paperSession:()=>vm.runInNewContext('paperSession(replaySelected(),replayCursor(replaySelected()))',context),setDigest:f=>{context.replayDigest=f},tickReplay(){for(const fn of [...timers.values()])fn()},timerCount(){return timers.size}, validateReplay:e=>context.validateReplay(e), replayFile:f=>context.loadReplayFile(f),
     renderLadder(day,b,chosen){context.renderDecisionLadder(day,b,chosen)},
     researchRows(asOf,intervals,mode){return Array.from(context.researchRows(asOf,intervals,mode))},
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
@@ -1143,4 +1143,59 @@ test('Paper same-source reimport preserves the watermark and attempts; explicit 
  await x.replayFile({size:2,text:async()=>'{}'});assert.equal(n['#replay-paper-box'].hidden,true);await x.replayFile(f);assert.match(n['#replay-paper-state'].textContent,/Review only/);
  n['#replay-next'].click();assert.match(n['#replay-paper-record'].textContent,/LONG · 09:31 NY/);assert.equal(x.paperRecords().length,1);
  n['#replay-exit'].click();n['#replay-open'].click();await x.replayFile(f);assert.equal(x.paperRecords().length,0);assert.equal(n['#replay-paper-long'].disabled,false);
+});
+
+function outcomeFixture(rows,policy={stop_points:6,target_points:10,slippage_points:.25,cost_points:.25},action='LONG',end=5){
+ const a=Date.parse('2026-12-22T09:30:00-05:00');
+ const s={cash_close_ms:a+end*60000,bars:rows.map(([m,o,h,l,c])=>[a+m*60000,o*4,h*4,l*4,c*4,1])};
+ return {a,s,r:{action,decision_at_ms:a,policy}};
+}
+test('Paper outcome exact waiting/open/stop/target and intrabar excursion semantics',()=>{
+ const x=setup(),{a,s,r}=outcomeFixture([[0,100,104,97,102],[1,102,105,93,94],[2,100,200,50,100]]);
+ const get=m=>x.paperOutcome(s,r,a+m*60000);
+ assert.equal(get(0).entry,null);assert.equal(get(0).status,'waiting_for_next_completed_bar');
+ assert.equal(get(1).status,'open_pending');assert.equal(get(1).entry,100.25);assert.equal(get(1).mfe,3.75);assert.equal(get(1).mae,3.25);
+ const o=get(2);assert.equal(o.status,'stop');assert.equal(o.exit,94);assert.equal(o.gross,-6.25);assert.equal(o.net,-6.5);assert.equal(o.exit_at,null);assert.equal(o.exit_known_after,a+120000);assert.equal(o.mfe,null);assert.equal(o.held_count,1);
+ assert.deepEqual(get(3),o);assert.deepEqual(get(5),o);
+ const t=outcomeFixture([[0,100,111,98,110]]);let y=x.paperOutcome(t.s,t.r,t.a+60000);
+ assert.equal(y.status,'target');assert.equal(y.exit,110);assert.equal(y.net,9.5);assert.equal(y.mfe,null);
+ const short=outcomeFixture([[0,100,102,89,90]],undefined,'SHORT');y=x.paperOutcome(short.s,short.r,short.a+60000);
+ assert.equal(y.status,'target');assert.equal(y.entry,99.75);assert.equal(y.exit,90);assert.equal(y.net,9.5);
+});
+test('Paper outcome ambiguous, first/later gap, open-gap stop/target, early close and overflow fail closed',()=>{
+ const x=setup(),get=(rows,m,action='LONG',policy,end)=>{let {a,s,r}=outcomeFixture(rows,policy,action,end);return x.paperOutcome(s,r,a+m*60000);};
+ let o=get([[0,100,112,90,100]],1);assert.equal(o.status,'ambiguous_intrabar');assert.equal(o.net,null);assert.equal(o.exit_bar_start,null);assert.equal(o.ambiguity_known_after,Date.parse('2026-12-22T09:31:00-05:00'));
+ o=get([[1,100,112,90,100]],2);assert.equal(o.status,'missing_next_completed_bar');assert.equal(o.entry,null);
+ o=get([[0,100,104,98,103],[2,100,120,93,110]],3);assert.equal(o.status,'gap_unresolved');assert.equal(o.net,null);assert.equal(o.held_count,1);
+ o=get([[0,100,104,98,103],[1,88,113,80,100]],2);assert.equal(o.status,'stop_gap');assert.equal(o.exit,87.75);assert.equal(o.net,-12.75);assert.equal(o.exit_at,Date.parse('2026-12-22T09:31:00-05:00'));assert.equal(o.mae,12.25);assert.equal(o.mfe,3.75);
+ o=get([[0,100,104,98,103],[1,112,115,91,100]],2);assert.equal(o.status,'target_gap');assert.equal(o.exit,111.75);assert.equal(o.net,11.25);assert.equal(o.mfe,11.75);
+ o=get([[0,100,104,98,103]],1,'LONG',undefined,1);assert.equal(o.status,'cash_session_ended_unresolved');assert.equal(o.net,null);assert.equal(o.mae,null);
+ o=get([[0,100,104,98,103]],1,'LONG',{stop_points:1e308,target_points:1e308,slippage_points:1e308,cost_points:0});assert.equal(o.status,'invalid_arithmetic');assert.equal(o.net,null);
+});
+function replayCustom(e,idx,rows){
+ const s=e.sessions[idx],crypto=require('node:crypto'),starts=new Set(rows.filter(r=>r[0]>=s.cash_open_ms).map(r=>r[0]));
+ s.bars=rows;s.bar_count=rows.length;s.observed_first_start_ms=rows[0][0];s.observed_last_start_ms=rows.at(-1)[0];s.preopen_observed_count=rows.filter(r=>r[0]<s.cash_open_ms).length;s.cash_observed_count=starts.size;s.zero_volume_count=rows.filter(r=>r[5]===0).length;
+ s.missing_cash_start_ms=[];for(let t=s.cash_open_ms;t<s.cash_close_ms;t+=60000)if(!starts.has(t))s.missing_cash_start_ms.push(t);
+ s.bars_sha256=crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');e.source.original_rows=e.sessions.reduce((n,s)=>n+s.bar_count,0);return e;
+}
+test('Paper terminal unlock, journal and marker visibility follow cursor; no lookahead on jump or rewind',async()=>{
+ const e=syntheticReplay(),s=e.sessions[0],a=s.cash_open_ms;
+ replayCustom(e,0,[s.bars[0],[a,400,448,396,440,20],[a+60000,440,444,432,436,30],[a+120000,436,440,430,436,30]]);
+ const x=await openPaper(e),n=x.nodes,chart=n['#replay-chart'],res=n['#replay-paper-result'],journal=n['#replay-paper-journal'];
+ paperForm(x);await x.paperFreeze();assert.match(res.textContent,/Waiting/);assert.doesNotMatch(chart.innerHTML,/replay-paper-marker/);
+ n['#replay-next'].click();assert.match(res.textContent,/TARGET · \+9\.50 pts net/);assert.equal((chart.innerHTML.match(/class="replay-paper-marker"/g)||[]).length,2);assert.match(chart['aria-label'],/Assumed entry.*Assumed exit/);assert.equal(n['#replay-paper-short'].disabled,false);
+ paperForm(x,'short');await x.paperFreeze();assert.equal(x.paperRecords().length,2);assert.match(journal.textContent,/09:30 NY · LONG · TARGET.*\n09:31 NY · SHORT · Waiting/);
+ n['#replay-next'].click();assert.match(res.textContent,/SHORT · OPEN/);assert.equal(n['#replay-paper-long'].disabled,true);
+ const terminalLine=journal.textContent.split('\n')[0];n['#replay-time'].value='09:30';n['#replay-time'].change();assert.match(res.textContent,/LONG · Waiting/);assert.doesNotMatch(journal.textContent,/SHORT|TARGET/);assert.doesNotMatch(chart.innerHTML,/replay-paper-marker/);assert.equal(n['#replay-paper-long'].disabled,true);
+ n['#replay-time'].value='09:32';n['#replay-time'].change();assert.equal(journal.textContent.split('\n')[0],terminalLine);assert.match(res.textContent,/SHORT · OPEN/);
+});
+test('Paper visible outcome and journal invariant to every later candle and context mutation',async()=>{
+ const e=syntheticReplay(),s=e.sessions[0],a=s.cash_open_ms;
+ replayCustom(e,0,[s.bars[0],[a,400,448,396,440,20],[a+60000,440,444,432,436,30]]);
+ const other=structuredClone(e);for(const r of other.sessions[0].bars)if(r[0]>=a+60000){for(let i=1;i<=4;i++)r[i]+=90000;r[5]+=50000;}replayCustom(other,0,other.sessions[0].bars);other.sessions[1].prior_context.conditional_hedge_usd={center_usd:3,gross_known_buy_usd:4,gross_known_sell_usd:1,low_usd:-2,high_usd:8,unknown_radius_usd:5};
+ const x=await openPaper(e),y=await openPaper(other);
+ for(const z of [x,y]){paperForm(z);await z.paperFreeze();z.nodes['#replay-next'].click();}
+ for(const id of ['#replay-paper-result','#replay-paper-result-detail','#replay-paper-journal','#replay-chart']){
+  assert.equal(x.nodes[id].textContent,y.nodes[id].textContent);assert.equal(x.nodes[id].innerHTML,y.nodes[id].innerHTML);assert.equal(x.nodes[id]['aria-label'],y.nodes[id]['aria-label']);
+ }
 });
