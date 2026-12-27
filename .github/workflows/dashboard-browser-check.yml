@@ -11,6 +11,7 @@ on:
       - 'data/strikes/**'
       - 'data/forward-*.json'
       - 'data/vol-context.json'
+      - 'data/expiry-gross.json'
       - 'data/flows.json'
 permissions:
   contents: read
