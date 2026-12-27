@@ -22,6 +22,7 @@ const server=http.createServer((req,res)=>{
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
  else if(manifestPaths.has(p)&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/expiry-gross.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/expiry-gross.json')));}
+ else if(p==='/data/gamma-flip.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/gamma-flip.json')));}
  else if(p==='/data/gex-calendar.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/gex-calendar.json')));}
  else if(p==='/data/forward-detail.json'){res.writeHead(200,{'content-type':'application/json'});res.end(detail);}
  else if(p==='/data/forward-bases.json'){res.writeHead(200,{'content-type':'application/json'});res.end(forward);}else if(p==='/data/vol-context.json'){res.writeHead(200,{'content-type':'application/json'});res.end(vol);}
@@ -99,6 +100,14 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#chart-mode-gex').click();await waitText(page,'#gex-calendar-summary','2026-12-31');
    await waitText(page,'#gex-calendar-status','sign uncertain');assert.ok(await page.locator('#gex-calendar-chart').isVisible());assert.equal(await page.locator('#gex-calendar-chart .gex-day').count(),7);await fit(page);
    await page.locator('#gex-calendar-band').check();assert.equal(await page.locator('#gex-calendar-chart .gex-bound').count(),7);await fit(page);
+   assert.equal(requests.filter(u=>u.includes('/data/gamma-flip.json')).length,0);
+   await page.locator('#gex-calendar-band').uncheck();
+   await page.locator('#gex-calendar-mode').selectOption('spot');await waitText(page,'#gex-calendar-summary','7,078');await waitText(page,'#gex-calendar-status','center-only');
+   assert.equal(await page.locator('#gex-calendar-chart .flip-center').count(),2);assert.equal(await page.locator('#gex-calendar-chart .flip-root').count(),2);await fit(page);
+   assert.equal(await page.locator('#target-date').inputValue(),'2026-12-31');await page.locator('#gex-calendar-band').check();assert.equal(await page.locator('#gex-calendar-chart .flip-bound').count(),4);await fit(page);
+   await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#gex-calendar-status','N/A');assert.equal(await page.locator('#gex-calendar-chart .flip-center').count(),0);
+   await page.locator('#gex-calendar-base-only').check();await waitText(page,'#gex-calendar-summary','Base only');assert.equal(await page.locator('#gex-calendar-chart .flip-center').count(),1);await fit(page);
+   await page.locator('#gex-calendar-base-only').uncheck();await page.locator('#gex-calendar-mode').selectOption('time');
    await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#gex-calendar-summary','Δ +3.771B');
    await page.locator('#target-date').fill('2027-01-01');await waitText(page,'#gex-calendar-status','N/A');assert.equal(await page.locator('#gex-calendar-chart .gex-day').count(),0);
    assert.equal(requests.filter(u=>u.includes('/data/expiry-gross.json')).length,0);
