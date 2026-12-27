@@ -21,6 +21,7 @@ const server=http.createServer((req,res)=>{
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
  else if(manifestPaths.has(p)&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if(p==='/data/gex-calendar.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/gex-calendar.json')));}
  else if(p==='/data/forward-detail.json'){res.writeHead(200,{'content-type':'application/json'});res.end(detail);}
  else if(p==='/data/forward-bases.json'){res.writeHead(200,{'content-type':'application/json'});res.end(forward);}else if(p==='/data/vol-context.json'){res.writeHead(200,{'content-type':'application/json'});res.end(vol);}
  else{res.writeHead(404);res.end();}
@@ -91,6 +92,15 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#strike-live').click();await page.locator('#strike-all').click();await waitText(page,'#strike-caption','netted live proxy');assert.ok(await page.locator('#strike-chart .strike-row').count()>0);
    await page.locator('#strike-target').click();await page.locator('#target-date').fill('2026-12-18');
    await page.locator('#chart-mode-session').click();assert.equal(await page.locator('#strike-view').isVisible(),false);
+   // GEX outlook uses its own exact session-close horizon, lazy and responsive.
+   assert.equal(requests.filter(u=>u.includes('/data/gex-calendar.json')).length,0);
+   await page.locator('#base-date').selectOption('2026-12-21');await page.locator('#target-date').fill('2026-12-31');
+   await page.locator('#chart-mode-gex').click();await waitText(page,'#gex-calendar-summary','2026-12-31');
+   await waitText(page,'#gex-calendar-status','sign uncertain');assert.ok(await page.locator('#gex-calendar-chart').isVisible());assert.equal(await page.locator('#gex-calendar-chart .gex-day').count(),7);await fit(page);
+   await page.locator('#gex-calendar-band').check();assert.equal(await page.locator('#gex-calendar-chart .gex-bound').count(),7);await fit(page);
+   await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#gex-calendar-summary','Δ +3.771B');
+   await page.locator('#target-date').fill('2027-01-01');await waitText(page,'#gex-calendar-status','N/A');assert.equal(await page.locator('#gex-calendar-chart .gex-day').count(),0);
+   await page.locator('#base-date').selectOption('2026-11-24');await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#gex-calendar-status','N/A');await page.locator('#chart-mode-session').click();assert.equal(await page.locator('#gex-calendar-view').isVisible(),false);
    // Trade finder windows are independent of global target and all existing tabs.
    await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-base','2026-11-24 17:00 NY');await waitText(page,'#trade-coverage','2026-11-25 16:15 NY');await waitText(page,'#trade-net','NET +38.1m');await waitText(page,'#trade-range','direction unresolved');
    assert.equal(await page.locator('#tab-tradefinder').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#panel-flow').isVisible(),false);assert.equal(await page.locator('#trade-graph').isVisible(),true);assert.equal(await page.locator('#trade-action').textContent(),'NO TRADE · Direction unresolved');await waitText(page,'#trade-check','executable option liquidity');assert.equal(await page.locator('#trade-endpoint-wrap').isVisible(),false);await fit(page);

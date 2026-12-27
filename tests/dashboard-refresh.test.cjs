@@ -9,8 +9,8 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-function setup(publicData,volData,detailData,strikeFetch){
-  const nodes=Object.fromEntries(['#global-head',...['open','exit','view','history','file','day','time','status','prefix','source','context','prev','next','play','reset','chart','chart-message',...['box','long','short','skip','state','form','trade-fields','skip-fields','setup','reason','invalidation','stop','target','slip','fee','skip-reason','risk','freeze','record','result','result-detail','detail-wrap','journal-wrap','journal'].map(k=>'paper-'+k)].map(k=>'#replay-'+k),'#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','flow','heat','expiry-select','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+function setup(publicData,volData,detailData,strikeFetch,gexFetch){
+  const nodes=Object.fromEntries(['#global-head',...['open','exit','view','history','file','day','time','status','prefix','source','context','prev','next','play','reset','chart','chart-message',...['box','long','short','skip','state','form','trade-fields','skip-fields','setup','reason','invalidation','stop','target','slip','fee','skip-reason','risk','freeze','record','result','result-detail','detail-wrap','journal-wrap','journal'].map(k=>'paper-'+k)].map(k=>'#replay-'+k),'#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-gex',...['view','source','summary','status','chart','band'].map(k=>'#gex-calendar-'+k),'#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','flow','heat','expiry-select','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),...['flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -18,7 +18,7 @@ function setup(publicData,volData,detailData,strikeFetch){
   let resolve,reject;
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no});
   const timers=new Map();let tid=0;
-  const context={setInterval:fn=>{timers.set(++tid,fn);return tid},clearInterval:id=>timers.delete(id),crypto:require('node:crypto').webcrypto,TextDecoder,TextEncoder,document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url.startsWith('data/strike')?(strikeFetch?strikeFetch(url):Promise.reject(Error('strike test not configured'))):url==='data/forward-detail.json'?(detailData===undefined?new Promise(()=>{}):detailData==='fail'?Promise.resolve({ok:false,status:503}):Promise.resolve({ok:true,json:async()=>detailData})):url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
+  const context={setInterval:fn=>{timers.set(++tid,fn);return tid},clearInterval:id=>timers.delete(id),crypto:require('node:crypto').webcrypto,TextDecoder,TextEncoder,document:{querySelector:s=>nodes[s]},Option:function(text,value){this.text=text;this.value=value},fetch:url=>url==='data/gex-calendar.json'?(gexFetch?gexFetch():Promise.reject(Error('GEX not configured'))):url.startsWith('data/strike')?(strikeFetch?strikeFetch(url):Promise.reject(Error('strike test not configured'))):url==='data/forward-detail.json'?(detailData===undefined?new Promise(()=>{}):detailData==='fail'?Promise.resolve({ok:false,status:503}):Promise.resolve({ok:true,json:async()=>detailData})):url==='data/vol-context.json'?(volData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>volData})):url==='data/forward-bases.json'?(publicData===undefined?new Promise(()=>{}):Promise.resolve({ok:true,json:async()=>publicData})):pending};
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
@@ -1197,5 +1197,63 @@ test('Paper visible outcome and journal invariant to every later candle and cont
  for(const z of [x,y]){paperForm(z);await z.paperFreeze();z.nodes['#replay-next'].click();}
  for(const id of ['#replay-paper-result','#replay-paper-result-detail','#replay-paper-journal','#replay-chart']){
   assert.equal(x.nodes[id].textContent,y.nodes[id].textContent);assert.equal(x.nodes[id].innerHTML,y.nodes[id].innerHTML);assert.equal(x.nodes[id]['aria-label'],y.nodes[id]['aria-label']);
+ }
+});
+
+test('GEX calendar lazy exact selection, prefix, uncertainty and unavailable clearing',async()=>{
+ const bases=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json')));
+ const detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ const gex=JSON.parse(fs.readFileSync(path.join(root,'data/gex-calendar.json')));
+ let calls=0;
+ const x=setup(bases,undefined,detail,undefined,()=>{calls++;return Promise.resolve({ok:true,json:async()=>gex})});
+ await x.ok(data);await new Promise(setImmediate);assert.equal(calls,0);
+ x.nodes['#base-date'].value='2026-12-21';x.nodes['#base-date'].change();
+ x.nodes['#target-date'].value='2026-12-31';x.nodes['#target-date'].change();
+ x.nodes['#chart-mode-gex'].click();await new Promise(setImmediate);
+ assert.equal(calls,1);assert.match(x.nodes['#gex-calendar-summary'].textContent,/2026-12-31/);
+ assert.match(x.nodes['#gex-calendar-status'].textContent,/sign uncertain/);
+ assert.match(x.nodes['#gex-calendar-source'].textContent,/3262\/7512.*SPXW missing/);
+ assert.doesNotMatch(x.nodes['#gex-calendar-chart'].innerHTML,/2027-01-15|gex-bound|NaN/);
+ x.nodes['#gex-calendar-band'].checked=true;x.nodes['#gex-calendar-band'].change();
+ assert.match(x.nodes['#gex-calendar-chart'].innerHTML,/gex-bound/);
+ x.nodes['#target-date'].value='2027-01-15';x.nodes['#target-date'].change();
+ assert.match(x.nodes['#gex-calendar-summary'].textContent,/−2.622B → \+1.148B · Δ \+3.771B/);
+ x.nodes['#target-date'].value='2027-01-01';x.nodes['#target-date'].change();
+ assert.equal(x.nodes['#gex-calendar-chart'].innerHTML,'');assert.match(x.nodes['#gex-calendar-status'].textContent,/N\/A/);
+ x.nodes['#target-date'].value='2027-01-15';x.nodes['#target-date'].change();
+ x.nodes['#base-date'].value='2026-12-24';x.nodes['#base-date'].change();
+ assert.equal(x.nodes['#gex-calendar-chart'].innerHTML,'');assert.match(x.nodes['#gex-calendar-status'].textContent,/N\/A/);
+});
+test('GEX calendar mismatched spot and broken bound fail closed',async()=>{
+ const bases=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json')));
+ const detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ for(const mutation of [g=>g.bases[0].calendar.spot_ref++,g=>g.bases[0].calendar.points[1].modeled_gex.low_usd++,g=>g.bases[0].calendar.points[1].modeled_change.center_usd++,null]){
+  const g=JSON.parse(fs.readFileSync(path.join(root,'data/gex-calendar.json')));
+  if(mutation)mutation(g);
+  const x=setup(bases,undefined,detail,undefined,()=>Promise.resolve(mutation?{ok:true,json:async()=>g}:{ok:false,status:503}));
+  await x.ok(data);await new Promise(setImmediate);
+  x.nodes['#base-date'].value='2026-12-21';x.nodes['#base-date'].change();x.nodes['#target-date'].value='2026-12-22';x.nodes['#target-date'].change();
+  x.nodes['#chart-mode-gex'].click();await new Promise(setImmediate);
+  assert.match(x.nodes['#gex-calendar-status'].textContent,/N\/A/);assert.equal(x.nodes['#gex-calendar-chart'].innerHTML,'');
+ }
+});
+
+test('GEX calendar zero change and less-negative center are not buy/sell; missing point is unavailable',async()=>{
+ const bases=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json')));
+ const detail=JSON.parse(fs.readFileSync(path.join(root,'data/forward-detail.json')));
+ for(const delta of [0,100000000,null]){
+  const g=JSON.parse(fs.readFileSync(path.join(root,'data/gex-calendar.json')));
+  const c=g.bases[0].calendar,prev=c.points[0],p=c.points[1];c.points=c.points.slice(0,2);c.target=p.target;
+  const bound=(center,r)=>({center_usd:center,unknown_radius_usd:r,low_usd:center-r,high_usd:center+r});
+  if(delta===null)c.points.splice(1,1);
+  else{
+   p.modeled_gex=bound(prev.modeled_gex.center_usd+delta,1e10);
+   const m=p.modeled_change;m.center_usd=delta;m.expiry_center_usd=0;m.surviving_reprice_center_usd=delta;
+   m.bounds=bound(delta,10);m.expiry_bounds=bound(0,0);m.surviving_reprice_bounds=bound(delta,10);
+  }
+  const x=setup(bases,undefined,detail,undefined,()=>Promise.resolve({ok:true,json:async()=>g}));
+  await x.ok(data);await new Promise(setImmediate);x.nodes['#base-date'].value='2026-12-21';x.nodes['#base-date'].change();x.nodes['#target-date'].value='2026-12-22';x.nodes['#target-date'].change();x.nodes['#chart-mode-gex'].click();await new Promise(setImmediate);
+  if(delta===null)assert.match(x.nodes['#gex-calendar-status'].textContent,/N\/A/);
+  else {assert.match(x.nodes['#gex-calendar-summary'].textContent,delta===0?/Δ 0B/:/Δ \+0.1B/);assert.match(x.nodes['#gex-calendar-status'].textContent,/Short gamma center/);assert.doesNotMatch(x.nodes['#gex-calendar-summary'].textContent,/BUY|SELL/);}
  }
 });
