@@ -100,6 +100,14 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#gex-calendar-band').check();assert.equal(await page.locator('#gex-calendar-chart .gex-bound').count(),7);await fit(page);
    await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#gex-calendar-summary','Δ +3.771B');
    await page.locator('#target-date').fill('2027-01-01');await waitText(page,'#gex-calendar-status','N/A');assert.equal(await page.locator('#gex-calendar-chart .gex-day').count(),0);
+   assert.equal(requests.filter(u=>u.includes('/data/expiry-gross.json')).length,0);
+   await page.locator('#chart-mode-expiry').click();await waitText(page,'#expiry-gross-status','10/12 matched');
+   await waitText(page,'#expiry-comment','BUY 9.077B / SELL 42.239B / NET −33.163B');
+   assert.equal(await page.locator('#expiry-chart .expiry-gross-buy').count(),10);assert.equal(await page.locator('#expiry-chart .expiry-gross-row').count(),12);
+   await waitText(page,'#expiry-chart','Gross N/A · mismatch');await fit(page);
+   assert.ok(await page.locator('#expiry-chart').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Expiry chart below first screen');
+   await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#expiry-gross-status','N/A');assert.equal(await page.locator('#expiry-chart .expiry-gross-buy').count(),0);
+   await page.locator('#chart-mode-gex').click();
    await page.locator('#base-date').selectOption('2026-11-24');await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#gex-calendar-status','N/A');await page.locator('#chart-mode-session').click();assert.equal(await page.locator('#gex-calendar-view').isVisible(),false);
    // Trade finder windows are independent of global target and all existing tabs.
    await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-base','2026-11-24 17:00 NY');await waitText(page,'#trade-coverage','2026-11-25 16:15 NY');await waitText(page,'#trade-net','NET +38.1m');await waitText(page,'#trade-range','direction unresolved');
