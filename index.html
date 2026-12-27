@@ -473,7 +473,7 @@ function expiryGrossMember(w,p){
   const m=r.modeled_release;
   const prior=old.modeled_base_hedge_release;
   if(!r.modeled_rows||!fpKeys(m,['center_usd','unknown_radius_usd','low_usd','high_usd','gross_known_buy_usd','gross_known_sell_usd'])||!Object.values(m).every(fpFinite)||m.gross_known_buy_usd<0||m.gross_known_sell_usd<0||m.unknown_radius_usd<0||!expiryGrossClose(m.center_usd,m.gross_known_buy_usd-m.gross_known_sell_usd)||!expiryGrossClose(m.low_usd,m.center_usd-m.unknown_radius_usd)||!expiryGrossClose(m.high_usd,m.center_usd+m.unknown_radius_usd)||!['center_usd','unknown_radius_usd','low_usd','high_usd'].every(k=>expiryGrossClose(m[k],prior[k])))return null;
-  if(r.coverage_status==='complete_supplied_rows'?r.full_release!==m.center_usd:r.full_release!==null)return null;
+  if(r.coverage_status==='complete_supplied_rows'?(!fpKeys(r.full_release,Object.keys(m))||Object.keys(m).some(k=>r.full_release[k]!==m[k])):r.full_release!==null)return null;
   count++;
  }
  return count===b.matched_bucket_count?b:null;

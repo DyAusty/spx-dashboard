@@ -22,7 +22,7 @@ function setup(publicData,volData,detailData,strikeFetch,gexFetch,grossFetch){
   vm.runInNewContext(script,context);
   const sel=nodes['#scenario'];
   return {
-    sel,nodes,paperFreeze:()=>context.paperFreeze(),paperOutcome:(s,r,c)=>context.paperOutcome(s,r,c),paperRecords:()=>vm.runInNewContext('Array.from(paperSessions.values()).flatMap(s=>Array.from(s.records.values()))',context),paperRecord:(s,r)=>context.paperRecord(s,r),paperSession:()=>vm.runInNewContext('paperSession(replaySelected(),replayCursor(replaySelected()))',context),setDigest:f=>{context.replayDigest=f},tickReplay(){for(const fn of [...timers.values()])fn()},timerCount(){return timers.size}, validateReplay:e=>context.validateReplay(e), replayFile:f=>context.loadReplayFile(f),
+    sel,nodes,expiryGrossMember:(w,p)=>context.expiryGrossMember(w,p),paperFreeze:()=>context.paperFreeze(),paperOutcome:(s,r,c)=>context.paperOutcome(s,r,c),paperRecords:()=>vm.runInNewContext('Array.from(paperSessions.values()).flatMap(s=>Array.from(s.records.values()))',context),paperRecord:(s,r)=>context.paperRecord(s,r),paperSession:()=>vm.runInNewContext('paperSession(replaySelected(),replayCursor(replaySelected()))',context),setDigest:f=>{context.replayDigest=f},tickReplay(){for(const fn of [...timers.values()])fn()},timerCount(){return timers.size}, validateReplay:e=>context.validateReplay(e), replayFile:f=>context.loadReplayFile(f),
     renderLadder(day,b,chosen){context.renderDecisionLadder(day,b,chosen)},
     researchRows(asOf,intervals,mode){return Array.from(context.researchRows(asOf,intervals,mode))},
     selectResearchEndpoint(rows,requested){return context.selectResearchEndpoint(rows,requested)},
@@ -1285,4 +1285,15 @@ test('Gross expiry mismatched spot/count/net and unavailable never replace legac
   await x.ok(data);await new Promise(setImmediate);x.nodes['#base-date'].value='2026-12-21';x.nodes['#base-date'].change();x.nodes['#chart-mode-expiry'].click();await new Promise(setImmediate);
   assert.match(x.nodes['#expiry-gross-status'].textContent,/N\/A/);assert.doesNotMatch(x.nodes['#expiry-chart'].innerHTML,/expiry-gross-buy/);assert.match(x.nodes['#expiry-chart'].innerHTML,/2027-01-15/);
  }
+});
+test('Gross expiry complete coverage uses identical full release object',async()=>{
+ const bases=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json')));
+ const g=JSON.parse(fs.readFileSync(path.join(root,'data/expiry-gross.json')));
+ const b=bases.bases.find(b=>b.date==='2026-12-21'),r=b.expiry.buckets[0],xg=g.bases[0].buckets[0];
+ // Keep the published wrapper validation unchanged; direct member fixture verifies the full object shape.
+ const x=setup();
+ const member=x.expiryGrossMember;
+ r.unmodeled_rows=0;r.modeled_rows=r.supplied_rows;r.coverage_status='complete_supplied_rows';
+ xg.unmodeled_rows=0;xg.modeled_rows=xg.supplied_rows;xg.coverage_status='complete_supplied_rows';xg.full_release={...xg.modeled_release};
+ assert.ok(member(g,b.expiry));xg.full_release.center_usd++;assert.equal(member(g,b.expiry),null);
 });
