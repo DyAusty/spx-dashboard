@@ -1,0 +1,773 @@
+{
+  "schema_version": 1,
+  "kind": "spx_public_gex_calendar",
+  "source_scope": "verified historical standard SPX proxy; known-at not independently verified",
+  "bases": [
+    {
+      "date": "2026-12-21",
+      "calendar": {
+        "schema_version": 1,
+        "kind": "spx_gex_calendar",
+        "visibility": "public_aggregate",
+        "as_of": "2026-12-21T22:00:00+00:00",
+        "target": "2027-01-15T21:15:00+00:00",
+        "spot_ref": 7347.51,
+        "unit": "signed local gamma USD per +1% SPX move",
+        "scope": "standard SPX only, inferred signed inventory; SPXW not covered",
+        "assumptions": "fixed as-of inventory, spot and same-session decimal IV; ACT/365 actual seconds",
+        "rates": {
+          "r": 0.04,
+          "q": 0.012,
+          "status": "illustrative_assumed_defaults"
+        },
+        "historical_first_available_at_verified": false,
+        "actual_dealer_inventory_verified": false,
+        "directional_action": "NO TRADE",
+        "coverage": {
+          "supplied_rows": 7512,
+          "modeled_rows": 3262,
+          "unmodeled_rows": 4250,
+          "unmodeled_reasons": {
+            "missing_settlement": 1340,
+            "stale_iv": 2910
+          },
+          "unmodeled_abs_signed_qty": 162228,
+          "unmodeled_unknown_qty": 1002239,
+          "coverage_status": "partial"
+        },
+        "points": [
+          {
+            "kind": "as_of",
+            "date": "2026-12-21",
+            "target": "2026-12-21T17:00:00-05:00",
+            "modeled_gex": {
+              "center_usd": -1125296945.674028,
+              "unknown_radius_usd": 115061187153.8016,
+              "low_usd": -116186484099.47563,
+              "high_usd": 113935890208.12758
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": null,
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 1,
+            "date": "2026-12-22",
+            "target": "2026-12-22T16:15:00-05:00",
+            "elapsed_seconds": 83700,
+            "increment_seconds": 83700,
+            "modeled_gex": {
+              "center_usd": -1157416650.6118605,
+              "unknown_radius_usd": 115163758950.49997,
+              "low_usd": -116321175601.11183,
+              "high_usd": 114006342299.8881
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -32119704.937832564,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -32119704.937832564,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -32119704.937832564,
+                "unknown_radius_usd": 1154643743.4579139,
+                "low_usd": -1186763448.3957465,
+                "high_usd": 1122524038.5200813
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -32119704.937832564,
+                "unknown_radius_usd": 1154643743.4579139,
+                "low_usd": -1186763448.3957465,
+                "high_usd": 1122524038.5200813
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 2,
+            "date": "2026-12-23",
+            "target": "2026-12-23T16:15:00-05:00",
+            "elapsed_seconds": 170100,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1192398198.198813,
+              "unknown_radius_usd": 115265682413.23384,
+              "low_usd": -116458080611.43265,
+              "high_usd": 114073284215.03503
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -34981547.586952545,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -34981547.586952545,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -34981547.586952545,
+                "unknown_radius_usd": 1237611173.5845084,
+                "low_usd": -1272592721.1714609,
+                "high_usd": 1202629625.997556
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -34981547.586952545,
+                "unknown_radius_usd": 1237611173.5845084,
+                "low_usd": -1272592721.1714609,
+                "high_usd": 1202629625.997556
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 3,
+            "date": "2026-12-24",
+            "target": "2026-12-24T13:15:00-05:00",
+            "elapsed_seconds": 245700,
+            "increment_seconds": 75600,
+            "modeled_gex": {
+              "center_usd": -1224590774.196491,
+              "unknown_radius_usd": 115351520359.0623,
+              "low_usd": -116576111133.25879,
+              "high_usd": 114126929584.86581
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -32192575.997677993,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -32192575.997677993,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -32192575.997677993,
+                "unknown_radius_usd": 1125833220.3424718,
+                "low_usd": -1158025796.3401499,
+                "high_usd": 1093640644.3447938
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -32192575.997677993,
+                "unknown_radius_usd": 1125833220.3424718,
+                "low_usd": -1158025796.3401499,
+                "high_usd": 1093640644.3447938
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 4,
+            "date": "2026-12-28",
+            "target": "2026-12-28T16:15:00-05:00",
+            "elapsed_seconds": 602100,
+            "increment_seconds": 356400,
+            "modeled_gex": {
+              "center_usd": -1397331568.0224586,
+              "unknown_radius_usd": 115711517216.64494,
+              "low_usd": -117108848784.6674,
+              "high_usd": 114314185648.62248
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -172740793.82596752,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -172740793.82596752,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -172740793.82596752,
+                "unknown_radius_usd": 5943260569.580164,
+                "low_usd": -6116001363.406132,
+                "high_usd": 5770519775.754196
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -172740793.82596752,
+                "unknown_radius_usd": 5943260569.580164,
+                "low_usd": -6116001363.406132,
+                "high_usd": 5770519775.754196
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 5,
+            "date": "2026-12-29",
+            "target": "2026-12-29T16:15:00-05:00",
+            "elapsed_seconds": 688500,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1444402322.582642,
+              "unknown_radius_usd": 115786270440.02351,
+              "low_usd": -117230672762.60616,
+              "high_usd": 114341868117.44087
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -47070754.56018349,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -47070754.56018349,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -47070754.56018349,
+                "unknown_radius_usd": 1633615741.2871883,
+                "low_usd": -1680686495.8473718,
+                "high_usd": 1586544986.7270048
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -47070754.56018349,
+                "unknown_radius_usd": 1633615741.2871883,
+                "low_usd": -1680686495.8473718,
+                "high_usd": 1586544986.7270048
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 6,
+            "date": "2026-12-30",
+            "target": "2026-12-30T16:15:00-05:00",
+            "elapsed_seconds": 774900,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1493295095.1864529,
+              "unknown_radius_usd": 115854985363.51682,
+              "low_usd": -117348280458.70326,
+              "high_usd": 114361690268.33037
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -48892772.60381086,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -48892772.60381086,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -48892772.60381086,
+                "unknown_radius_usd": 1725018923.6665413,
+                "low_usd": -1773911696.2703521,
+                "high_usd": 1676126151.0627306
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -48892772.60381086,
+                "unknown_radius_usd": 1725018923.6665413,
+                "low_usd": -1773911696.2703521,
+                "high_usd": 1676126151.0627306
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 7,
+            "date": "2026-12-31",
+            "target": "2026-12-31T16:15:00-05:00",
+            "elapsed_seconds": 861300,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1543746351.3488448,
+              "unknown_radius_usd": 115916588588.05449,
+              "low_usd": -117460334939.40334,
+              "high_usd": 114372842236.70564
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -50451256.16239178,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -50451256.16239178,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -50451256.16239178,
+                "unknown_radius_usd": 1826544252.8193574,
+                "low_usd": -1876995508.981749,
+                "high_usd": 1776092996.6569657
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -50451256.16239178,
+                "unknown_radius_usd": 1826544252.8193574,
+                "low_usd": -1876995508.981749,
+                "high_usd": 1776092996.6569657
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 8,
+            "date": "2027-01-04",
+            "target": "2027-01-04T16:15:00-05:00",
+            "elapsed_seconds": 1206900,
+            "increment_seconds": 345600,
+            "modeled_gex": {
+              "center_usd": -1749697631.8396804,
+              "unknown_radius_usd": 116050978279.30725,
+              "low_usd": -117800675911.14693,
+              "high_usd": 114301280647.46758
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -205951280.4908358,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -205951280.4908358,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -205951280.4908358,
+                "unknown_radius_usd": 8645431222.6588,
+                "low_usd": -8851382503.149635,
+                "high_usd": 8439479942.167964
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -205951280.4908358,
+                "unknown_radius_usd": 8645431222.6588,
+                "low_usd": -8851382503.149635,
+                "high_usd": 8439479942.167964
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 9,
+            "date": "2027-01-05",
+            "target": "2027-01-05T16:15:00-05:00",
+            "elapsed_seconds": 1293300,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1797043313.2932675,
+              "unknown_radius_usd": 116039413247.4233,
+              "low_usd": -117836456560.71657,
+              "high_usd": 114242369934.13002
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -47345681.453586854,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -47345681.453586854,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -47345681.453586854,
+                "unknown_radius_usd": 2646540579.108783,
+                "low_usd": -2693886260.56237,
+                "high_usd": 2599194897.6551957
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -47345681.453586854,
+                "unknown_radius_usd": 2646540579.108783,
+                "low_usd": -2693886260.56237,
+                "high_usd": 2599194897.6551957
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 10,
+            "date": "2027-01-06",
+            "target": "2027-01-06T16:15:00-05:00",
+            "elapsed_seconds": 1379700,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1839429543.2011464,
+              "unknown_radius_usd": 115999795761.8384,
+              "low_usd": -117839225305.03954,
+              "high_usd": 114160366218.63725
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -42386229.907878906,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -42386229.907878906,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -42386229.907878906,
+                "unknown_radius_usd": 2945240880.5080366,
+                "low_usd": -2987627110.4159155,
+                "high_usd": 2902854650.6001577
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -42386229.907878906,
+                "unknown_radius_usd": 2945240880.5080366,
+                "low_usd": -2987627110.4159155,
+                "high_usd": 2902854650.6001577
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 11,
+            "date": "2027-01-07",
+            "target": "2027-01-07T16:15:00-05:00",
+            "elapsed_seconds": 1466100,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1874609098.0830474,
+              "unknown_radius_usd": 115926523740.11932,
+              "low_usd": -117801132838.20238,
+              "high_usd": 114051914642.03627
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -35179554.8819011,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -35179554.8819011,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -35179554.8819011,
+                "unknown_radius_usd": 3308667928.0490303,
+                "low_usd": -3343847482.9309316,
+                "high_usd": 3273488373.167129
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -35179554.8819011,
+                "unknown_radius_usd": 3308667928.0490303,
+                "low_usd": -3343847482.9309316,
+                "high_usd": 3273488373.167129
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 12,
+            "date": "2027-01-08",
+            "target": "2027-01-08T16:15:00-05:00",
+            "elapsed_seconds": 1552500,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -1900418955.4360929,
+              "unknown_radius_usd": 115816318997.7359,
+              "low_usd": -117716737953.172,
+              "high_usd": 113915900042.2998
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -25809857.353045464,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -25809857.353045464,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -25809857.353045464,
+                "unknown_radius_usd": 3757301720.8032637,
+                "low_usd": -3783111578.156309,
+                "high_usd": 3731491863.450218
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -25809857.353045464,
+                "unknown_radius_usd": 3757301720.8032637,
+                "low_usd": -3783111578.156309,
+                "high_usd": 3731491863.450218
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 13,
+            "date": "2027-01-11",
+            "target": "2027-01-11T16:15:00-05:00",
+            "elapsed_seconds": 1811700,
+            "increment_seconds": 259200,
+            "modeled_gex": {
+              "center_usd": -1939195532.2131526,
+              "unknown_radius_usd": 115437230978.87831,
+              "low_usd": -117376426511.09146,
+              "high_usd": 113498035446.66516
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -38776576.777059905,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -38776576.777059905,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -38776576.777059905,
+                "unknown_radius_usd": 15453662823.14495,
+                "low_usd": -15492439399.92201,
+                "high_usd": 15414886246.367891
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -38776576.777059905,
+                "unknown_radius_usd": 15453662823.14495,
+                "low_usd": -15492439399.92201,
+                "high_usd": 15414886246.367891
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 14,
+            "date": "2027-01-12",
+            "target": "2027-01-12T16:15:00-05:00",
+            "elapsed_seconds": 1898100,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -2002192292.059112,
+              "unknown_radius_usd": 115574704433.90848,
+              "low_usd": -117576896725.96759,
+              "high_usd": 113572512141.84937
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -62996759.84595929,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -62996759.84595929,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -62996759.84595929,
+                "unknown_radius_usd": 7645577841.657934,
+                "low_usd": -7708574601.503894,
+                "high_usd": 7582581081.811975
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -62996759.84595929,
+                "unknown_radius_usd": 7645577841.657934,
+                "low_usd": -7708574601.503894,
+                "high_usd": 7582581081.811975
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 15,
+            "date": "2027-01-13",
+            "target": "2027-01-13T16:15:00-05:00",
+            "elapsed_seconds": 1984500,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -2216762603.0041943,
+              "unknown_radius_usd": 116188520173.03896,
+              "low_usd": -118405282776.04315,
+              "high_usd": 113971757570.03476
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -214570310.94508213,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -214570310.94508213,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -214570310.94508213,
+                "unknown_radius_usd": 10151496619.083021,
+                "low_usd": -10366066930.028103,
+                "high_usd": 9936926308.13794
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -214570310.94508213,
+                "unknown_radius_usd": 10151496619.083021,
+                "low_usd": -10366066930.028103,
+                "high_usd": 9936926308.13794
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 16,
+            "date": "2027-01-14",
+            "target": "2027-01-14T16:15:00-05:00",
+            "elapsed_seconds": 2070900,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": -2622214646.5539317,
+              "unknown_radius_usd": 116418988131.75673,
+              "low_usd": -119041202778.31065,
+              "high_usd": 113796773485.2028
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 0,
+            "modeled_live_count": 3262,
+            "modeled_change": {
+              "center_usd": -405452043.5497376,
+              "expiry_center_usd": 0,
+              "surviving_reprice_center_usd": -405452043.5497376,
+              "crossing_expiry_count": 0,
+              "bounds": {
+                "center_usd": -405452043.5497376,
+                "unknown_radius_usd": 15122819074.580187,
+                "low_usd": -15528271118.129925,
+                "high_usd": 14717367031.030449
+              },
+              "expiry_bounds": {
+                "center_usd": 0,
+                "unknown_radius_usd": 0,
+                "low_usd": 0,
+                "high_usd": 0
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": -405452043.5497376,
+                "unknown_radius_usd": 15122819074.580187,
+                "low_usd": -15528271118.129925,
+                "high_usd": 14717367031.030449
+              }
+            },
+            "full_supplied_change": null
+          },
+          {
+            "kind": "session_close",
+            "session": 17,
+            "date": "2027-01-15",
+            "target": "2027-01-15T16:15:00-05:00",
+            "elapsed_seconds": 2157300,
+            "increment_seconds": 86400,
+            "modeled_gex": {
+              "center_usd": 1148419731.3264332,
+              "unknown_radius_usd": 70739493844.06152,
+              "low_usd": -69591074112.73509,
+              "high_usd": 71887913575.38795
+            },
+            "full_supplied_gex": null,
+            "modeled_expired_count": 521,
+            "modeled_live_count": 2741,
+            "modeled_change": {
+              "center_usd": 3770634377.8803654,
+              "expiry_center_usd": 3749745252.9944654,
+              "surviving_reprice_center_usd": 20889124.885899995,
+              "crossing_expiry_count": 521,
+              "bounds": {
+                "center_usd": 3770634377.8803654,
+                "unknown_radius_usd": 46279349524.203255,
+                "low_usd": -42508715146.32289,
+                "high_usd": 50049983902.08362
+              },
+              "expiry_bounds": {
+                "center_usd": 3749745252.9944654,
+                "unknown_radius_usd": 45774488792.49107,
+                "low_usd": -42024743539.496605,
+                "high_usd": 49524234045.48554
+              },
+              "surviving_reprice_bounds": {
+                "center_usd": 20889124.885899995,
+                "unknown_radius_usd": 504860731.71218336,
+                "low_usd": -483971606.82628334,
+                "high_usd": 525749856.5980834
+              }
+            },
+            "full_supplied_change": null
+          }
+        ]
+      }
+    }
+  ]
+}
