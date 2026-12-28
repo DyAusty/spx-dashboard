@@ -2234,9 +2234,9 @@ function renderTarget(day,b){
    const dir=n>0?'BUY':n<0?'SELL':'ZERO';
    targetCenter.textContent='NET '+dir+' '+targetMoney(n);
    targetCenter.className=n>0?'pos':n<0?'neg':'muted';
-   targetRange.textContent='Range '+targetMoney(m.low_usd)+' to '+targetMoney(m.high_usd)+
-     (m.low_usd<=0&&m.high_usd>=0?' · direction uncertain.':'.')+' Spot '+f.scenario.spot_change_pct+'%, IV '+f.scenario.iv_shift_pp+' pp. See selected interval below.';
- }else{targetRange.textContent='No modeled rows. Missing is not zero.';}
+   targetRange.textContent='Conditional range '+targetMoney(m.low_usd)+' to '+targetMoney(m.high_usd)+
+     (m.low_usd<=0&&m.high_usd>=0?' · direction uncertain.':'.')+' Spot '+f.scenario.spot_change_pct+'%, IV '+f.scenario.iv_shift_pp+' pp. SPX only · '+f.coverage.modeled_row_count+'/'+f.coverage.supplied_row_count+' supplied rows modeled; not actual orders or confidence bounds.';
+ }else{targetRange.textContent='No modeled rows. Missing is not zero. SPX only · '+f.coverage.modeled_row_count+'/'+f.coverage.supplied_row_count+' supplied rows modeled.';}
  renderForward(f,'GITHUB AGGREGATE · verified calculation, historical availability unverified.');
 }
 function renderBase(){
@@ -2247,10 +2247,10 @@ function renderBase(){
  else if(day){drawVol({date:day});drawDecision({date:day});renderGreekBenchmark({date:day});}
  targetEl.disabled=!validCalendarDate(day);targetEl.min=nextDay(day);
  if(!targetChosen||!validCalendarDate(targetEl.value)||targetEl.value<=day){targetEl.value=b?nyDay(b.forward.target):'';targetChosen=false;}
- if(!b){renderExpiry(null,'No reconstructed forward data for this date.');baseStatus.textContent=publicForwardState==='unavailable'?'Forward data unavailable · manual import in Hedge flow if needed.':publicForwardState==='empty'?'No reconstructed dates in this aggregate. Historical dates only.':publicForwardState==='loading'?'Loading GitHub forward data…':day?'Forward calculation pending for '+day:'No forward data available.';renderTarget(day,b);return;}
+ if(!b){renderExpiry(null,'No reconstructed forward data for this date.');baseStatus.textContent=publicForwardState==='unavailable'?'Forward data unavailable · manual import in Hedge flow if needed.':publicForwardState==='empty'?'No reconstructed dates in this aggregate. Historical dates only.':publicForwardState==='loading'?'Loading GitHub forward data…':day?'Forward calculation pending for '+day:'No forward data available.';if(publicForwardState!=='loading')baseStatus.textContent+=' · source update N/A';renderTarget(day,b);return;}
  renderExpiry(b.expiry,'GITHUB AGGREGATE ·');
  renderTarget(day,b);
- baseStatus.textContent=publicBases.length+' reconstructed dates · historical EOD · actual dealer holdings unverified';
+ baseStatus.textContent=publicBases.length+' reconstructed dates · latest verified base '+nyStamp(publicBases.at(-1).forward.as_of)+' NY · source update N/A';
 }
 
 const dateButton=id=>document.querySelector('#'+id);

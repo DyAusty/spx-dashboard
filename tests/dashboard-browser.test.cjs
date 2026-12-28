@@ -60,7 +60,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
   const context=await browser.newContext(opts);
   try{
    const page=await context.newPage();const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
-   await page.goto(url);await waitText(page,'#base-status','reconstructed dates');
+   await page.goto(url);await waitText(page,'#base-status','reconstructed dates');await waitText(page,'#base-status','source update N/A');await waitText(page,'#target-range','supplied rows modeled');assert.match(await page.locator('#target-range').textContent(),/SPX only/);assert.match(await page.locator('#base-status').textContent(),/latest verified base/);
    await waitText(page,'#status','Historical JSON loaded');
    assert.equal(await page.locator('#base-date option').count(),new Set([...dates,...actual.map(x=>x.date)]).size);
    assert.equal(await page.locator('#base-date').inputValue(),actual.at(-1).date);

@@ -1494,3 +1494,14 @@ test('Simple detail matches exact local research identity and preserves unrelate
  assert.equal(x.openSimpleDetail(a.plan_sha256),true);n['#base-date'].value='2026-12-21';n['#base-date'].change();assert.equal(n['#simple-detail-context'].hidden,true);
  n['#tab-simple'].click();assert.equal(x.openSimpleDetail(a.plan_sha256),false);
 });
+
+
+test('AUD30 approved snapshot clock and conditional coverage are distinct from source update',async()=>{
+ const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'))),x=setup(b),n=x.nodes;await x.ok(data);await new Promise(setImmediate);
+ const latest=b.bases.at(-1);assert.match(n['#base-status'].textContent,/latest verified base/);assert.ok(n['#base-status'].textContent.includes(latest.date));assert.match(n['#base-status'].textContent,/source update N\/A/);
+ const f=latest.forward;assert.ok(n['#target-range'].textContent.includes(f.coverage.modeled_row_count+'/'+f.coverage.supplied_row_count));assert.match(n['#target-range'].textContent,/SPX only/);assert.match(n['#target-range'].textContent,/not actual orders or confidence bounds/);
+ n['#base-date'].value=b.bases[0].date;n['#base-date'].change();n['#target-date'].value=b.bases[0].forward.target.slice(0,10);n['#target-date'].change();const f0=b.bases[0].forward;
+ assert.ok(n['#target-range'].textContent.includes(f0.coverage.modeled_row_count+'/'+f0.coverage.supplied_row_count));assert.ok(n['#base-status'].textContent.includes(latest.date));assert.notEqual(f0.coverage.modeled_row_count,f.coverage.modeled_row_count);
+ n['#target-date'].value='2027-12-31';n['#target-date'].change();assert.doesNotMatch(n['#target-range'].textContent,/supplied rows modeled/);assert.equal(n['#target-center'].textContent,'N/A');
+ const y=setup({...b,bases:[]});await y.ok(data);await new Promise(setImmediate);assert.match(y.nodes['#base-status'].textContent,/source update N\/A/);assert.doesNotMatch(y.nodes['#base-status'].textContent,/latest verified base/);
+});
