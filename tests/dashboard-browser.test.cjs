@@ -282,10 +282,10 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
     const rect=s=>{const r=e.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};};
     return {dual:rect('.spxw-local-dual'),buy:rect('.spxw-local-buy'),sell:rect('.spxw-local-sell'),neutral:rect('.spxw-local-neutral'),unknown:rect('.spxw-local-unknown')};
    });
-   const center=(sg.dual.left+sg.dual.right)/2, near=(a,b)=>Math.abs(a-b)<1.5;
-   assert.ok(near(sg.buy.right,center)&&near(sg.sell.left,center),'BUY left and SELL right must start at shared center');
-   assert.ok(near(sg.buy.width,sg.dual.width/2*10/15)&&near(sg.sell.width,sg.dual.width/2*4/15),'equal quantity units on two halves');
-   assert.ok(near(sg.unknown.width,sg.dual.width/2)&&near((sg.unknown.left+sg.unknown.right)/2,center),'UNKNOWN separate, centered with same quantity scale');
+   const swCenter=(sg.dual.left+sg.dual.right)/2, swNear=(a,b)=>Math.abs(a-b)<1.5;
+   assert.ok(swNear(sg.buy.right,swCenter)&&swNear(sg.sell.left,swCenter),'BUY left and SELL right must start at shared center');
+   assert.ok(swNear(sg.buy.width,sg.dual.width/2*10/15)&&swNear(sg.sell.width,sg.dual.width/2*4/15),'equal quantity units on two halves');
+   assert.ok(swNear(sg.unknown.width,sg.dual.width/2)&&swNear((sg.unknown.left+sg.unknown.right)/2,swCenter),'UNKNOWN separate, centered with same quantity scale');
    assert.ok(sg.unknown.left>=sg.neutral.left&&sg.unknown.right<=sg.neutral.right,'neutral must fit');
 
    await page.locator('#spxw-local-clock').selectOption('16:00');await waitText(page,'#spxw-local-summary','history -30 · live 0');await waitText(page,'#spxw-local-caption','history retained');await page.locator('#spxw-local-clock').selectOption('09:31');assert.equal(await page.locator('#spxw-local-chart').innerHTML(),swEarlier);
