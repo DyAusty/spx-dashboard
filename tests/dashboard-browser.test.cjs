@@ -24,6 +24,7 @@ const server=http.createServer((req,res)=>{
  else if(p==='/data/expiry-gross.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/expiry-gross.json')));}
  else if(p==='/data/gamma-surface.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/gamma-surface.json')));}
  else if(p==='/data/charm-surface.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/charm-surface.json')));}
+ else if(p==='/data/vanna-surface.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/vanna-surface.json')));}
  else if(p==='/data/gamma-flip.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/gamma-flip.json')));}
  else if(p==='/data/gex-calendar.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/gex-calendar.json')));}
  else if(p==='/data/forward-detail.json'){res.writeHead(200,{'content-type':'application/json'});res.end(detail);}
