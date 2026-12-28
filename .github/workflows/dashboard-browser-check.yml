@@ -13,6 +13,7 @@ on:
       - 'data/vol-context.json'
       - 'data/expiry-gross.json'
       - 'data/gamma-surface.json'
+      - 'data/charm-surface.json'
       - 'data/flows.json'
 permissions:
   contents: read
