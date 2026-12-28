@@ -278,6 +278,16 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#spxw-local-file').setInputFiles({name:'invented.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(sw))});
    await page.locator('#spxw-local-load').click();await waitText(page,'#spxw-local-status','09:30 NY');await waitText(page,'#spxw-local-caption','not an actual flat book');
    await page.locator('#spxw-local-clock').selectOption('09:31');await waitText(page,'#spxw-local-summary','history -6');const swEarlier=await page.locator('#spxw-local-chart').innerHTML();await fit(page);
+   const sg=await page.locator('#spxw-local-chart').evaluate(e=>{
+    const rect=s=>{const r=e.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};};
+    return {dual:rect('.spxw-local-dual'),buy:rect('.spxw-local-buy'),sell:rect('.spxw-local-sell'),neutral:rect('.spxw-local-neutral'),unknown:rect('.spxw-local-unknown')};
+   });
+   const center=(sg.dual.left+sg.dual.right)/2, near=(a,b)=>Math.abs(a-b)<1.5;
+   assert.ok(near(sg.buy.right,center)&&near(sg.sell.left,center),'BUY left and SELL right must start at shared center');
+   assert.ok(near(sg.buy.width,sg.dual.width/2*10/15)&&near(sg.sell.width,sg.dual.width/2*4/15),'equal quantity units on two halves');
+   assert.ok(near(sg.unknown.width,sg.dual.width/2)&&near((sg.unknown.left+sg.unknown.right)/2,center),'UNKNOWN separate, centered with same quantity scale');
+   assert.ok(sg.unknown.left>=sg.neutral.left&&sg.unknown.right<=sg.neutral.right,'neutral must fit');
+
    await page.locator('#spxw-local-clock').selectOption('16:00');await waitText(page,'#spxw-local-summary','history -30 · live 0');await waitText(page,'#spxw-local-caption','history retained');await page.locator('#spxw-local-clock').selectOption('09:31');assert.equal(await page.locator('#spxw-local-chart').innerHTML(),swEarlier);
    assert.equal(await page.locator('#base-date').inputValue(),swBase);assert.equal(await page.locator('#target-date').inputValue(),swTarget);assert.equal(requests.length,swRequests);
    assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);await page.locator('#spxw-local-clear').click();await waitText(page,'#spxw-local-status','N/A');await page.locator('#spxw-local-view > summary').click();await fit(page);

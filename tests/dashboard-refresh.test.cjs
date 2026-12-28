@@ -1546,8 +1546,11 @@ test('DVS016a local SPXW exact cutoff, isolated history and frozen proof',async(
  assert.equal(await x.spxwLoad(file(p),p.projection_sha256),true);
  const c=x.nodes['#spxw-local-clock'], status=x.nodes['#spxw-local-status'], chart=x.nodes['#spxw-local-chart'],sum=x.nodes['#spxw-local-summary'],caption=x.nodes['#spxw-local-caption'];
  assert.equal(c.value,'09:30');assert.match(caption.textContent,/not an actual flat book/);assert.match(sum.textContent,/actual|history 0/);
- c.value='09:31';c.change();assert.match(sum.textContent,/history -6 · live -6/);assert.match(chart.innerHTML,/UNKNOWN/);
- const earlier=chart.innerHTML;assert.doesNotMatch(earlier,/>75</);
+ c.value='09:31';c.change();assert.match(sum.textContent,/history -6 · live -6/);assert.match(chart.innerHTML,/UNKNOWN 15/);
+ assert.match(chart.innerHTML,/spxw-local-left"><div class="spxw-local-fill spxw-local-buy" style="width:66\.66666666666667%"/);
+ assert.match(chart.innerHTML,/spxw-local-right"><div class="spxw-local-fill spxw-local-sell" style="width:26\.666666666666668%"/);
+ assert.match(chart.innerHTML,/spxw-local-unknown" style="width:50%"/);assert.match(chart.innerHTML,/unknown is not directional/);
+ const earlier=chart.innerHTML;assert.doesNotMatch(earlier,/UNKNOWN 75/);
  c.value='16:00';c.change();assert.match(sum.textContent,/history -30 · live 0/);assert.match(caption.textContent,/history retained/);
  c.value='09:31';c.change();assert.equal(chart.innerHTML,earlier);
  c.value='09:32';c.change();assert.equal(chart.innerHTML,'');assert.match(status.textContent,/N\/A/);
