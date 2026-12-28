@@ -41,6 +41,15 @@ function syntheticReplay(){
  return {schema_version:1,kind:'es_private_market_replay',visibility:'private_local_import',source_kind:'fixed_contract_ibkr_trade_bars',instrument:'ES',contract_month:'202703',timezone:'America/New_York',bar_step_ms:60000,price_tick_points:.25,bar_columns:['start_ms_utc','open_ticks','high_ticks','low_ticks','close_ticks','volume_contracts'],source:{ibkr_csv_sha256:hash,ibkr_manifest_sha256:hash,yahoo_reference_sha256:hash,forward_base_sha256:hash,forward_detail_sha256:hash,original_rows:9,delay_at_retrieval_seconds:600,historical_first_available_at_verified:false},scope:'historical trade-price research bars; simulated completed-bar clock; actual first-known, executable quote and fill unverified',directional_action:'NO TRADE',sessions};
 }
 
+const simpleSynthetic={mode:'synthetic',as_of:'2026-12-28T15:00:00Z',groups:[
+ {horizon:'next_session',status:'eligible',candidates:[
+ {id:'near-call',action:'BUY CALL',target:'2026-12-29T21:00:00Z',expiry:'2026-12-31T21:00:00Z',planned_exit:'2026-12-29T20:45:00Z'},
+ {id:'near-spread',action:'DEBIT SPREAD',target:'2026-12-29T21:00:00Z',expiry:'2027-01-04T21:00:00Z',planned_exit:'2026-12-29T20:40:00Z'}]},
+ {horizon:'swing_2_4w',status:'eligible',candidates:[{id:'swing-put',action:'BUY PUT',target:'2027-01-19T21:00:00Z',expiry:'2027-01-22T21:00:00Z',planned_exit:'2027-01-19T20:45:00Z'}]},
+ {horizon:'swing_4_8w',status:'unavailable',reason:'Trūksta patvirtintos imties.'},
+ {horizon:'custom',status:'wait',reason:'Laukiama patvirtinimo.'},
+ {horizon:'intraday',status:'no_trade',reason:'Nėra tinkamo sandorio.'}
+]};
 async function waitText(page,selector,substring){await page.waitForFunction(([s,t])=>document.querySelector(s)?.textContent.includes(t),[selector,substring]);}
 async function fit(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'page overflow');}
 test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and offline fallback',async()=>{
@@ -62,6 +71,24 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.ok(await page.locator('#simple-action').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Simple action below fold');
    await waitText(page,'#simple-time','Nėra patvirtinto laiko');await waitText(page,'#simple-next','Patikrinti SPY');
    assert.doesNotMatch(await page.locator('#panel-simple').textContent(),/BUY CALL|BUY PUT|\d+\s*%/);await fit(page);
+   assert.equal(await page.locator('#simple-groups .simple-group').count(),5);
+   assert.equal(await page.locator('#simple-groups .simple-count').allTextContents().then(xs=>xs.filter(x=>x==='N/A · 0 rodomų').length),5);
+   await page.evaluate(f=>renderSimpleGroups(f),simpleSynthetic);
+   await waitText(page,'#simple-groups .simple-demo-label','DEMONSTRACIJA');
+   const near=page.locator('#simple-groups [data-horizon="next_session"]');
+   await near.locator(':scope > summary').click();await waitText(page, '[data-horizon="next_session"] .simple-count','2 pavyzdžiai');
+   assert.equal(await near.locator('.simple-candidate').count(),2);
+   await near.locator('.simple-candidate').first().locator('summary').click();
+   await waitText(page,'[data-horizon="next_session"] .simple-candidate:first-of-type','2026-12-31T21:00:00Z');
+   assert.match(await near.locator('.simple-candidate').first().innerText(),/2026-12-29T20:45:00Z/);
+   await page.locator('[data-horizon="swing_2_4w"] > summary').click();
+   await waitText(page,'[data-horizon="swing_2_4w"] .simple-candidate','BUY PUT');
+   await page.locator('[data-horizon="swing_4_8w"] > summary').click();
+   await waitText(page,'[data-horizon="swing_4_8w"] .simple-group-content','Trūksta patvirtintos imties.');
+   await fit(page);
+   assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);
+   assert.equal(requests.filter(u=>u.includes('simple')||u.includes('decision')).length,0);
+   await page.evaluate(()=>renderSimpleGroups());await waitText(page,'#simple-groups','N/A · 0 rodomų');
    await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-flow').isVisible(),true);
    await page.locator('#tab-vix').click();await page.locator('#tab-simple').click();await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-vix').isVisible(),true);
    assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);await page.locator('#tab-flow').click();
