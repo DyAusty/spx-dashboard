@@ -94,6 +94,18 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await waitText(page,'#simple-mode','Privatus tyrimas');await waitText(page,'#simple-time','2026-12-24 11:00 NY');
    await page.locator('#simple-groups [data-horizon="next_session"] > summary').click();await waitText(page,'[data-horizon="next_session"] .simple-count','0 patvirtintų · 2 tyr.');
    assert.equal(await page.locator('[data-horizon="next_session"] .simple-candidate').count(),2);await page.locator('[data-horizon="next_session"] .simple-candidate').first().locator('summary').click();await waitText(page,'[data-horizon="next_session"] .simple-candidate:first-of-type','2027-01-22T21:00:00+00:00');
+   const detailNear=page.locator('[data-horizon="next_session"] .simple-candidate');
+   const selectedPlan=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/simple-collection-synthetic.json'),'utf8')).groups[1].targets[0].research_records[0];
+   await detailNear.first().locator('[data-simple-plan]').click();
+   await waitText(page,'#simple-detail-match','nėra atitinkančio');assert.equal(await page.locator('#panel-decision').isVisible(),true);
+   for(const v of [selectedPlan.decision_id,selectedPlan.candidate_id,selectedPlan.as_of,selectedPlan.target,selectedPlan.expiry,selectedPlan.planned_exit,selectedPlan.valid_until,'SPY'])assert.ok((await page.locator('#simple-detail-record').textContent()).includes(v),v);
+   assert.equal(await page.locator('#target-date').inputValue(),'2027-01-03');await fit(page);
+   await page.locator('#simple-detail-back').click();assert.equal(await detailNear.first().getAttribute('open'),'');assert.equal(await page.locator('[data-horizon="next_session"]').getAttribute('open'),'');
+   assert.equal(await detailNear.nth(1).getAttribute('open'),null);
+   await detailNear.nth(1).locator('summary').click();await detailNear.nth(1).locator('[data-simple-plan]').click();
+   await page.locator('#target-date').fill('2027-01-04');assert.equal(await page.locator('#simple-detail-context').isVisible(),false);
+   await page.locator('#tab-simple').click();assert.equal(await detailNear.first().getAttribute('open'),null);
+   await page.locator('#target-date').fill('2027-01-03');
    await page.locator('[data-horizon="swing_2_4w"] > summary').click();await waitText(page,'[data-horizon="swing_2_4w"] .simple-candidate','Hipotezė žemyn');
    assert.match(await page.locator('[data-horizon="custom"]').textContent(),/custom-study/);
    await page.locator('#target-date').fill('2027-01-04');await waitText(page,'[data-horizon="custom"]','Pasirinktai datai nėra');assert.match(await page.locator('[data-horizon="next_session"]').textContent(),/near-call/);
@@ -104,7 +116,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
    await page.locator('#simple-clear').click();await waitText(page,'#simple-action','Nepakanka duomenų');
    await page.locator('#base-date').selectOption(simpleBase);await page.locator('#target-date').fill(simpleTarget);
-
+   await page.locator('#tab-flow').click();await page.locator('#tab-simple').click();
    await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-flow').isVisible(),true);
    await page.locator('#tab-vix').click();await page.locator('#tab-simple').click();await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-vix').isVisible(),true);
    assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);await page.locator('#tab-flow').click();
