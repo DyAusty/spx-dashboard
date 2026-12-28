@@ -197,6 +197,15 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#gex-calendar-charm-scope').selectOption('direct_from_as_of');await waitText(page,'#gex-calendar-summary','−578.00M');
    await page.locator('#target-date').fill('2027-01-15');await page.locator('#gex-calendar-charm-scope').selectOption('preceding_interval');
    await waitText(page,'#gex-calendar-summary','+60.49M');await page.locator('#gex-calendar-charm-detail summary').click();await waitText(page,'#gex-calendar-charm-partition','−29.202B');await fit(page);
+   assert.equal(requests.filter(u=>u.includes('/data/vanna-surface.json')).length,0);
+   await page.locator('#target-date').fill('2026-12-31');await page.locator('#chart-mode-vanna').click();
+   await waitText(page,'#gex-calendar-summary','NET 0');assert.equal(await page.locator('#gex-calendar-charm-wrap').isVisible(),false);
+   assert.equal(await page.locator('#gex-calendar-chart .surface-cell').count(),30);await fit(page);
+   assert.ok(await page.locator('#gex-calendar-chart').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Vanna chart below first screen');
+   await page.locator('[data-surface-row="7"][data-surface-col="0"]').press('Enter');await waitText(page,'#gex-calendar-summary','−2 vol pts');await waitText(page,'#gex-calendar-status','expiry release excluded');
+   await page.locator('#gex-calendar-surface-prev').click();await page.locator('[data-surface-row="0"][data-surface-col="2"]').click();await waitText(page,'#gex-calendar-summary','NET 0');await fit(page);
+   await page.locator('#target-date').fill('2027-01-04');await page.locator('[data-surface-row="8"][data-surface-col="4"]').click();await waitText(page,'#gex-calendar-summary','+2 vol pts');await fit(page);
+   await page.locator('#target-date').fill('2027-01-01');await waitText(page,'#gex-calendar-status','N/A');assert.equal(await page.locator('#gex-calendar-chart .surface-cell').count(),0);
    await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#gex-calendar-status','N/A');assert.equal(await page.locator('#gex-calendar-chart .surface-cell').count(),0);
    await page.locator('#base-date').selectOption('2026-12-21');
    await page.locator('#target-date').fill('2027-01-01');
