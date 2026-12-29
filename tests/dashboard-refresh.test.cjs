@@ -1575,3 +1575,12 @@ test('DVS024a local raw SHA, separate retrospective source and matched reference
  assert.equal(await x.rpLoad(file,'c'.repeat(64)),false);
  let release;const delayed={size:file.size,arrayBuffer:()=>new Promise(r=>release=r)},pending=x.rpLoad(delayed,digest);x.rpClear();release(await file.arrayBuffer());assert.equal(await pending,false);assert.equal(n['#rp04-compare'].innerHTML,'');
 });
+test('R independent next-session identity regression',async()=>{
+ const {fixture,raw}=require('./rp04-local-fixture.cjs'),x=setup(),p=fixture(),r=p.persistence_rows.find(r=>r.horizon==='next_session'&&r.status==='resolved');
+ r.target_at='2027-01-06T14:31:00+00:00';const f=raw(p);assert.equal(await x.rpLoad(f.file,f.digest),false,'wrong next session must not be admitted');
+ const g=fixture(), row=g.persistence_rows.find(r=>r.horizon==='next_session'&&r.status==='resolved'), next=g.persistence_rows.filter(r=>r.source===row.source&&r.date===row.target_at.slice(0,10));
+ // Rewrite all same-date prefix references coherently; the earlier next-day result must still match.
+ for(const r of next){r.reference_native='51';r.predicted_native='51.000000';if(r.observed_native!==null){r.observed_delta_native=(+r.observed_native-51).toFixed(6);r.observed_return_pct=((+r.observed_native/51-1)*100).toFixed(6);r.absolute_error_native=Math.abs(+r.observed_native-51).toFixed(6);r.observed_direction=+r.observed_native>51?'UP':+r.observed_native<51?'DOWN':'FLAT';r.direction_correct=r.observed_direction==='FLAT';}}
+ assert.equal(x.rpValidate(g),null);
+ const good=raw(fixture());assert.equal(await x.rpLoad(good.file,good.digest),true);
+});

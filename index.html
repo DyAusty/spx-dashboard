@@ -2427,6 +2427,19 @@ function validateRP04(p){
   keys.add(key);roster.set(id,r);
  }
  if(roster.size!==8||rows.filter(r=>r.status==='resolved').length!==21||rows.filter(r=>r.status===rpMissing[0]).length!==1||rows.filter(r=>r.status===rpMissing[1]).length!==2)return null;
+ // Bind the resolved next-session endpoint to the next registered source-local
+ // decision row: both represent the identical 09:31 NY observation. The final
+ // absent successor's exact holiday clock is protected by the trusted raw pin.
+ for(const source of rpSources){
+  const anchors=rows.filter(r=>r.source===source&&r.horizon==='15m').sort((a,b)=>a.date.localeCompare(b.date));
+  for(let i=0;i<anchors.length;i++){
+   const ref=anchors[i],next=anchors[i+1],r=rows.find(x=>x.source===source&&x.date===ref.date&&x.horizon==='next_session');
+   if(!r)return null;
+   if(next){
+    if(r.target_at!==next.decision_at||r.status==='missing_same_source_successor'||(r.status==='resolved'&&!rpNear(r.observed_native,next.reference_native))||(r.status==='blocked_corporate_action'&&source!==rpSources[0]))return null;
+   }else if(r.status!=='missing_same_source_successor')return null;
+  }
+ }
  const groups=rpSources.flatMap(s=>rpHorizons.map(h=>s+'|'+h));
  if(!fpKeys(p.persistence_by_source_horizon,groups))return null;
  for(const s of rpSources)for(const h of rpHorizons){

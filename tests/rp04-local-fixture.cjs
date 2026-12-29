@@ -15,7 +15,7 @@ function price(ref,pred,obs,hyp='FLAT'){
 function fixture(){
  const rows=[],comparison=[];
  for(const [j,source] of sources.entries())for(const [i,date] of dates[j].entries())for(const [k,horizon] of horizons.entries()){
-  const status=k===2&&j===0&&i===3?'blocked_corporate_action':k===2&&i===dates[j].length-1?'missing_same_source_successor':'resolved',ref=j?200:50,obs=status==='resolved'?ref+(i%2?-1:1)*(k+1):null;
+  const status=k===2&&j===0&&i===3?'blocked_corporate_action':k===2&&i===dates[j].length-1?'missing_same_source_successor':'resolved',ref=j?200:50,obs=status==='resolved'?(k===2?ref:ref+(i%2?-1:1)*(k+1)):null;
   const fixed={source,date,horizon,decision_at:date+'T14:31:00+00:00',target_at:(k===2?next(date):date)+'T'+['14:46','15:01','14:31'][k]+':00+00:00',status,prefix_sha256:hash,action:'NO TRADE'};
   rows.push({...fixed,endpoint_path_sha256:status==='resolved'?hash:null,first_event_status:null,first_event_reason:'no target/invalidation policy for price-only baseline',...price(ref,ref,obs)});
   if(j===1&&k===1){
