@@ -5479,6 +5479,17 @@
       "vix_rel_vix": 1.0,
       "vvix_prior_count": 20,
       "vvix_rel_prior_median": 0.789178
+    },
+    {
+      "date": "2026-12-29",
+      "observed_session": "2026-12-29",
+      "vix3m_rel_vix": 1.186495,
+      "vix9d_rel_vix": 0.841158,
+      "vix_prior_count": 20,
+      "vix_rel_prior_median": 0.756507,
+      "vix_rel_vix": 1.0,
+      "vvix_prior_count": 20,
+      "vvix_rel_prior_median": 0.842346
     }
   ],
   "schema_version": 1
