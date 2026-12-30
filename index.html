@@ -2560,11 +2560,15 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   rows=refreshed;
   source='json';
   init(selected);
+  // Historical rows can resolve after a newer forward-only base. Keep global-date panels bound to that base.
+  if(baseEl.value&&rows[Number(sel.value)]?.date!==baseEl.value)renderBase();
 }).catch(e=>{
   const selected=rows[Number(sel.value)]?.date;
   rows=fallbackRows;
   source='fallback';
   failure=String(e.message||'Unable to load JSON');
   init(selected);
+  // Historical rows can resolve after a newer forward-only base. Keep global-date panels bound to that base.
+  if(baseEl.value&&rows[Number(sel.value)]?.date!==baseEl.value)renderBase();
 });
 </script></html>
