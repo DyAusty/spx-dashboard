@@ -1588,15 +1588,17 @@ test('R independent next-session identity regression',async()=>{
 test('late historical flow response cannot replace selected forward-only VIX and decision context',async()=>{
  const b=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));
  const v=JSON.parse(fs.readFileSync(path.join(root,'data/vol-context.json'),'utf8'));
- const day=b.bases.at(-1).date;
- assert.ok(day>data.rows.at(-1).date); // actual current scope mismatch, no fabricated price data
+ // Retain the actual Dec24 failure cohort even when future archive/flow refreshes add dates.
+ const day='2026-12-24';b.bases=b.bases.filter(x=>x.date<=day);
+ const older={rows:data.rows.filter(x=>x.date<day)};
+ assert.equal(b.bases.at(-1).date,day);assert.ok(older.rows.length>0);
  for(const failure of [false,true]){
    const x=setup(b,v),n=x.nodes;
    await new Promise(setImmediate); // independent forward/volatility complete before history
    assert.equal(n['#base-date'].value,day);
    assert.ok(n['#vol-source'].textContent.includes('as-of '+day));
    const initial=n['#vol-charts'].innerHTML;
-   if(failure) await x.http(503); else await x.ok(data);
+   if(failure) await x.http(503); else await x.ok(older);
    assert.equal(n['#base-date'].value,day);
    assert.ok(n['#vol-source'].textContent.includes('as-of '+day),n['#vol-source'].textContent);
    assert.equal(n['#vol-charts'].innerHTML,initial);
