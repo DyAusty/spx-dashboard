@@ -279,7 +279,14 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.equal(await page.locator('#strategy-auto .strategy-row').count(),strategyTables.cohorts.length);
    assert.equal(await page.locator('#strategy-auto .strategy-cell').count(),strategyTables.cohorts.length*3);
    await waitText(page,'#strategy-auto-rows','Kainos atmetimas');await waitText(page,'#strategy-auto-rows','Straddle');
-   assert.equal(await page.locator('#strategy-auto input').count(),0);assert.doesNotMatch(await page.locator('#strategy-auto').textContent(),/SHA|provider|UW/);await fit(page);
+   assert.equal(await page.locator('#strategy-auto input').count(),0);assert.doesNotMatch(await page.locator('#strategy-auto').textContent(),/SHA|provider|UW/);
+   for(const [id,index,observed,candidates] of [['M02',0,33,45],['M02',1,2,45],['S01',0,0,13]]){
+    const rowIndex=strategyTables.cohorts.findIndex(c=>c.id===id);
+    const cell=page.locator('#strategy-auto .strategy-row').nth(rowIndex).locator('.strategy-cell').nth(index);
+    assert.ok((await cell.textContent()).includes(observed+'/'+candidates+' kainų porų'));
+    const width=await cell.locator('.strategy-observation-fill').evaluate(e=>parseFloat(e.style.width));assert.ok(Math.abs(width-100*observed/candidates)<0.001);
+   }
+   await fit(page);
    const originalDate=await page.locator('#base-date').inputValue();
    for(const [key,series] of Object.entries(dailyTables.series)){
     await page.locator('#base-date').selectOption(series.at(-1)[0]);
