@@ -1633,3 +1633,31 @@ test('DVS024b exact externally staged private report local VM only',{skip:!proce
  assert.ok(n['#rp04-rows'].innerHTML.includes(p.summary.charm.center_sign.matched_prior_day_momentum_correct+'/'+p.summary.charm.center_sign.n));
  x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
 });
+
+test('DVS024c local ES level control distinguishes 30-min marks, matched directions, missing and overlap',async()=>{
+ const {fixture,summary,raw}=require('./rp05-es-local-fixture.cjs'),x=setup(),p=fixture(),n=x.nodes,f=raw(p),global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,/ES kainos lygiai.*30 min.*2\/5.*NO TRADE/);
+ assert.match(n['#rp04-rows'].innerHTML,/Pramušimo patvirtinimas.*1\/2/);assert.match(n['#rp04-rows'].innerHTML,/Atmetimas.*0\/2/);
+ assert.match(n['#rp04-rows'].innerHTML,/prieš kaštus, ne P\/L/);assert.match(n['#rp04-compare'].innerHTML,/Prieštaringi įvykiai: 1/);
+ assert.match(n['#rp04-notes'].textContent,/GEX dar netestuotas/);assert.equal(n['#rp04-source'].disabled,true);assert.equal(n['#rp04-source'].value,'ES_continuous');
+ assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const mutate of [z=>z.public_sync_allowed=true,z=>z.actual_option_pnl=5,z=>z.actual_gex_level_price_match_count=1,z=>z.rows[0].event.confirmed_at='2027-01-12T14:36:00+00:00',z=>z.rows[0].outcome.target='2027-01-12T10:06:00-05:00',z=>z.rows[0].outcome.signed_mark_points=99,z=>z.rows[0].outcome.matched_naive_direction_correct=false,z=>z.rows[0].event.invalidation_reference=3,z=>z.rows[0].event.candidate='SHORT',z=>z.rows[0].event.raw_contract='hidden',z=>z.rows[0].levels.upper=99,z=>z.rows[5].levels.upper=111,z=>z.rows[1]=z.rows[0],z=>z.rows[3].outcome=z.rows[0].outcome,z=>z.rows[4].status='missing_full_cash_path',z=>z.summary.acceptance.direction_correct++,z=>z.summary.rejection.mean_signed_mark_points=0,z=>z.sources.price_files[0].path='data/yahoo/SPY/other.csv',z=>z.rows[0].target='2027-01-13',z=>z.rows[0].historical_first_available_at_verified=true]){
+  const z=fixture();mutate(z);const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),false);assert.equal(n['#rp04-rows'].innerHTML,'');
+ }
+ assert.equal(await x.rpLoad(f.file,'c'.repeat(64)),false);
+ const z=fixture();for(const r of z.rows)if(r.outcome){r.status='no_confirmed_event';r.event=null;r.outcome=null;}z.summary=summary(z.rows);
+ const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),true);assert.match(n['#rp04-status'].textContent,/0\/5/);assert.match(n['#rp04-rows'].innerHTML,/N\/A/);
+ const daily=require('./rp05-local-fixture.cjs').raw(require('./rp05-local-fixture.cjs').fixture());assert.equal(await x.rpLoad(daily.file,daily.digest),true);assert.equal(n['#rp04-source'].value,'SPX_cash');
+ const old=require('./rp04-local-fixture.cjs').raw(require('./rp04-local-fixture.cjs').fixture());assert.equal(await x.rpLoad(old.file,old.digest),true);assert.equal(n['#rp04-source'].disabled,false);assert.match(n['#rp04-status'].textContent,/21\/24/);
+ let release;const delayed={size:f.file.size,arrayBuffer:()=>new Promise(r=>release=r)},pending=x.rpLoad(delayed,f.digest);x.rpClear();release(await f.file.arrayBuffer());assert.equal(await pending,false);assert.equal(n['#rp04-rows'].innerHTML,'');
+});
+
+test('DVS024c exact externally staged private ES report local VM only',{skip:!process.env.RP05_ES_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp05-es-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.RP05_ES_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ const union=new Set(p.rows.filter(r=>r.outcome).map(r=>r.target)).size,roster=new Set(p.rows.map(r=>r.target)).size;
+ assert.ok(n['#rp04-status'].textContent.includes(union+'/'+roster));
+ for(const m of Object.values(p.summary))for(const k of ['direction_correct','matched_naive_direction_correct'])assert.ok(n['#rp04-rows'].innerHTML.includes(m[k]+'/'+m.observed_events));
+ assert.match(n['#rp04-notes'].textContent,/GEX dar netestuotas/);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
+});
