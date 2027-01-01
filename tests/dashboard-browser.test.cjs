@@ -278,6 +278,8 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.equal(await page.locator('#panel-vix').isVisible(),false);await fit(page);
    assert.deepEqual(errors,[]);
    await page.route('**/data/model-latest.json',r=>r.fulfill({status:503,body:'Unavailable'}));
+   // A dated model is an independent valid fallback; simulate an outage of both endpoints.
+   await page.route('**/data/model-detail/*.json',r=>r.fulfill({status:503,body:'Unavailable'}));
    let releaseEmpty;const delayedEmpty=new Promise(resolve=>{releaseEmpty=resolve;});
    await page.route('**/data/forward-bases.json',async r=>{await delayedEmpty;await r.fulfill({contentType:'application/json',body:JSON.stringify({...JSON.parse(forward),bases:[]})});});
    await page.reload();await waitText(page,'#base-status','Loading GitHub forward data');
