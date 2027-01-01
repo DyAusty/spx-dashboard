@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes("fetch('data/daily.json'"))[1];
 const model=(day,target,n)=>[day,target,0,...Array.from({length:6},()=>[n,2,false]),[],[]];
 const source=()=>({version:2,series:{
  SPX24:[model('2024-02-02','2024-02-05',100),model('2024-02-05','2024-02-06',200)],
