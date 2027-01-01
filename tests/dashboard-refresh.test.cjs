@@ -38,6 +38,7 @@ function setup(publicData,volData,detailData,strikeFetch,gexFetch,grossFetch,fli
     validateStrikeInterval(p,e,t,b){return context.validateStrikeInterval(p,e,t,b)},
     groupedStrikeInterval(b,p,e){return Array.from(context.groupedStrikeInterval(b,p,e))},
     choose(i){sel.value=i;sel.change()},
+    setDailyDates(dates){context.incomingDaily=dates;vm.runInNewContext("dailyFeed={dates:new Set(incomingDaily),target:()=>'',tag:()=> 'daily',selectedLabel:()=> 'daily',show:()=>{}};initBase()",context)},
     async ok(payload){resolve({ok:true,json:async()=>payload});await new Promise(setImmediate)},
     async http(code){resolve({ok:false,status:code});await new Promise(setImmediate)},
     async fail(){reject(Error('offline'));await new Promise(setImmediate)}
@@ -1820,3 +1821,6 @@ require("./dashboard-strategy-summary.test.cjs");
 
 
 test('Greeks consolidates analysis modes and preserves date selection; order research belongs only to Trade finder',async()=>{const x=setup();await x.ok({rows:data.rows});const n=x.nodes,base=n['#base-date'].value,target=n['#target-date'].value;for(const mode of ['flow','greeks','history']){chooseAnalysis(n,mode);assert.equal(n['#tab-greeks']['aria-pressed'],'true');assert.equal(n['#analysis-modes'].hidden,false);for(const pane of ['flow','greeks','history'])assert.equal(n['#panel-'+pane].hidden,pane!==mode);assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);}n['#tab-tradefinder'].click();assert.equal(n['#analysis-modes'].hidden,true);assert.equal(n['#tab-greeks']['aria-pressed'],'false');assert.equal(n['#panel-tradefinder'].hidden,false);n['#tab-greeks'].click();assert.equal(n['#panel-history'].hidden,false);assert.equal(n['#analysis-mode'].value,'history');const nav=html.match(/<nav class="tabs" id="dashboard-tabs"[\s\S]*?<\/nav>/)[0];assert.doesNotMatch(nav,/tab-flow|tab-history/);assert.match(html,/<div id="panel-tradefinder"[\s\S]*?id="strategy-auto"[\s\S]*?<div id="panel-history"/);});
+
+
+test('Startup selects newest available date and manual base survives source reinitialization',async()=>{const x=setup();await x.ok({rows:data.rows});const n=x.nodes;const available=n['#base-date'].options.map(o=>o.value).sort();assert.equal(n['#base-date'].value,available.at(-1));x.setDailyDates(['2099-12-30']);assert.equal(n['#base-date'].value,'2099-12-30');n['#base-prev'].click();const chosen=n['#base-date'].value;assert.notEqual(chosen,'2099-12-30');x.setDailyDates(['2099-12-30','2099-12-31']);assert.equal(n['#base-date'].value,chosen);assert.doesNotMatch(html,/<input\b[^>]*type="file"|<textarea\b/);assert.match(html,/<div id="daily-tools">[\s\S]*?id="daily-series"/);});
