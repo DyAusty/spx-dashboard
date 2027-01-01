@@ -1661,3 +1661,29 @@ test('DVS024c exact externally staged private ES report local VM only',{skip:!pr
  for(const m of Object.values(p.summary))for(const k of ['direction_correct','matched_naive_direction_correct'])assert.ok(n['#rp04-rows'].innerHTML.includes(m[k]+'/'+m.observed_events));
  assert.match(n['#rp04-notes'].textContent,/GEX dar netestuotas/);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
 });
+
+test('DVS024d exact externally staged private hourly GEX report VM only',{skip:!process.env.RP05_GEX_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp04-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.RP05_GEX_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,/SPX GEX lygiai.*1 atitinkančių sesijų/);
+ for(const m of Object.values(p.summary))for(const k of ['matched_anchor_correct','matched_control_equivalent_correct'])assert.ok(n['#rp04-rows'].innerHTML.includes(m[k]+'/'+m.same_hour_matched_levels));
+ x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
+});
+
+test('DVS024d hourly GEX midpoint controls, supported sign, session counts and local-only mode',async()=>{
+ const {fixture,summary,raw}=require('./rp05-gex-local-fixture.cjs'),x=setup(),p=fixture(),n=x.nodes,f=raw(p),global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,/SPX GEX lygiai.*1 atitinkančių sesijų.*NO TRADE/);
+ assert.match(n['#rp04-rows'].innerHTML,/Patikimas modelio ženklas.*1\/1.*0.5\/1/);
+ assert.match(n['#rp04-rows'].innerHTML,/Visi modelio centrai.*2\/2.*1\/2/);
+ assert.match(n['#rp04-compare'].innerHTML,/Trūksta kainų: 2/);assert.equal(n['#rp04-source'].disabled,true);
+ assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const mutate of [z=>z.public_sync_allowed=true,z=>z.actual_option_pnl=5,z=>z.rows[1].unknown_radius=99,z=>z.rows[1].control_levels[0]=98.8,z=>z.rows[1].controls[0].contact_close=99.2,z=>z.rows[1].controls[0].next_60m_mark_points=3,z=>z.rows[1].controls[0].first_contact_nominal_end='2027-01-12T11:30:00-05:00',z=>z.rows[1].controls[0].raw_contract='hidden',z=>z.rows[1].anchor.hypothesis_match=false,z=>z.rows[1].matched_status='unresolved_or_different_first_hour',z=>z.rows[1].orientation=1,z=>z.rows[2]=z.rows[1],z=>z.rows[1].as_of='2027-01-12T22:00:00+00:00',z=>z.summary.full_modeled_interval.matched_control_equivalent_correct=1,z=>z.summary.all_center_or_supported.matched_distinct_sessions=2,z=>z.rows[7].anchor.status='no_range_contact']){
+  const z=fixture();mutate(z);const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),false);assert.equal(n['#rp04-rows'].innerHTML,'');
+ }
+ assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);
+ const z=fixture();for(const r of z.rows)if(r.anchor){const e={status:'missing_price_path',close_side:null,contact_close:null,first_contact_label:null,first_contact_nominal_end:null,hypothesis_match:null,next_60m_mark_points:null};r.anchor={...e};r.controls=[{...e},{...e}];r.matched_status='unresolved_or_different_first_hour';}z.summary=summary(z.rows);
+ const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),true);assert.match(n['#rp04-rows'].innerHTML,/N\/A/);
+ const es=require('./rp05-es-local-fixture.cjs').raw(require('./rp05-es-local-fixture.cjs').fixture());assert.equal(await x.rpLoad(es.file,es.digest),true);assert.equal(n['#rp04-source'].value,'ES_continuous');
+ let release;const delayed={size:f.file.size,arrayBuffer:()=>new Promise(r=>release=r)},pending=x.rpLoad(delayed,f.digest);x.rpClear();release(await f.file.arrayBuffer());assert.equal(await pending,false);assert.equal(n['#rp04-rows'].innerHTML,'');
+});
