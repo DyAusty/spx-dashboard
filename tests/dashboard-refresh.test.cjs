@@ -429,7 +429,7 @@ test('direct GitHub aggregate loading, free base date selection and isolated tab
  n['#base-date'].value='2099-12-31';n['#base-date'].change();
  assert.match(n['#expiry-source'].textContent,/No reconstructed/);assert.equal(n['#expiry-chart'].innerHTML,'');
  assert.equal(n['#greek-chart'].innerHTML,'');
- assert.equal(n['#panel-flow'].hidden,false);n['#tab-vix'].click();assert.equal(n['#panel-flow'].hidden,true);assert.equal(n['#panel-vix'].hidden,false);
+ assert.equal(n['#panel-flow'].hidden,false);n['#tab-decision'].click();assert.equal(n['#panel-flow'].hidden,true);assert.equal(n['#panel-decision'].hidden,false);
  chooseAnalysis(n,'flow');assert.equal(n['#panel-flow'].hidden,false);
  b.bases[0].expiry.raw=['forbidden'];
  const invalid=setup(b);await invalid.ok(data);assert.match(invalid.nodes['#base-status'].textContent,/unavailable/);
@@ -1427,10 +1427,10 @@ test('Simple shell remains unavailable, no fabricated clock, recommendation or p
  assert.match(panel,/Kitas patikrinimas/);assert.doesNotMatch(panel,/BUY CALL|BUY PUT|\d+\s*%/);
  assert.equal(n['#panel-simple'].hidden,true);
  const base=n['#base-date'].value,target=n['#target-date'].value;
- n['#tab-vix'].click();n['#tab-simple'].click();
- assert.equal(n['#panel-simple'].hidden,false);assert.equal(n['#panel-vix'].hidden,true);
+ n['#tab-decision'].click();n['#tab-simple'].click();
+ assert.equal(n['#panel-simple'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
  assert.equal(n['#tab-simple']['aria-pressed'],'true');
- n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-vix'].hidden,false);
+ n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-decision'].hidden,false);
  chooseAnalysis(n,'history');n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-history'].hidden,false);
  assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);
 });
@@ -1820,7 +1820,7 @@ require("./dashboard-daily-selection.test.cjs");
 require("./dashboard-strategy-summary.test.cjs");
 
 
-test('Greeks consolidates analysis modes and preserves date selection; order research belongs only to Trade finder',async()=>{const x=setup();await x.ok({rows:data.rows});const n=x.nodes,base=n['#base-date'].value,target=n['#target-date'].value;for(const mode of ['flow','greeks','history']){chooseAnalysis(n,mode);assert.equal(n['#tab-greeks']['aria-pressed'],'true');assert.equal(n['#analysis-modes'].hidden,false);for(const pane of ['flow','greeks','history'])assert.equal(n['#panel-'+pane].hidden,pane!==mode);assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);}n['#tab-tradefinder'].click();assert.equal(n['#analysis-modes'].hidden,true);assert.equal(n['#tab-greeks']['aria-pressed'],'false');assert.equal(n['#panel-tradefinder'].hidden,false);n['#tab-greeks'].click();assert.equal(n['#panel-history'].hidden,false);assert.equal(n['#analysis-mode'].value,'history');const nav=html.match(/<nav class="tabs" id="dashboard-tabs"[\s\S]*?<\/nav>/)[0];assert.doesNotMatch(nav,/tab-flow|tab-history/);assert.match(html,/<div id="panel-tradefinder"[\s\S]*?id="strategy-auto"[\s\S]*?<div id="panel-history"/);});
+test('Greeks consolidates analysis modes and preserves date selection; order research belongs only to Trade finder',async()=>{const x=setup();await x.ok({rows:data.rows});const n=x.nodes,base=n['#base-date'].value,target=n['#target-date'].value;for(const mode of ['flow','greeks','history']){chooseAnalysis(n,mode);assert.equal(n['#tab-greeks']['aria-pressed'],'true');assert.equal(n['#analysis-modes'].hidden,false);for(const pane of ['flow','greeks','history'])assert.equal(n['#panel-'+pane].hidden,pane!==mode);assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);}n['#tab-tradefinder'].click();assert.equal(n['#analysis-modes'].hidden,true);assert.equal(n['#tab-greeks']['aria-pressed'],'false');assert.equal(n['#panel-tradefinder'].hidden,false);n['#tab-greeks'].click();assert.equal(n['#panel-history'].hidden,false);assert.equal(n['#analysis-mode'].value,'history');const nav=html.match(/<nav class="tabs" id="dashboard-tabs"[\s\S]*?<\/nav>/)[0];assert.doesNotMatch(nav,/tab-flow|tab-history|tab-vix/);assert.match(html,/<div id="panel-tradefinder"[\s\S]*?id="strategy-auto"[\s\S]*?<div id="panel-history"/);});
 
 
-test('Startup selects newest available date and manual base survives source reinitialization',async()=>{const x=setup();await x.ok({rows:data.rows});const n=x.nodes;const available=n['#base-date'].options.map(o=>o.value).sort();assert.equal(n['#base-date'].value,available.at(-1));x.setDailyDates(['2099-12-30']);assert.equal(n['#base-date'].value,'2099-12-30');n['#base-prev'].click();const chosen=n['#base-date'].value;assert.notEqual(chosen,'2099-12-30');x.setDailyDates(['2099-12-30','2099-12-31']);assert.equal(n['#base-date'].value,chosen);assert.doesNotMatch(html,/<input\b[^>]*type="file"|<textarea\b/);assert.match(html,/<div id="daily-tools">[\s\S]*?id="daily-series"/);});
+test('Startup selects newest available date and manual base survives source reinitialization',async()=>{const p=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));const x=setup(p);await x.ok(data);const n=x.nodes;const available=n['#base-date'].options.map(o=>o.value).sort();assert.equal(n['#base-date'].value,available.at(-1));x.setDailyDates(['2099-12-30']);assert.equal(n['#base-date'].value,'2099-12-30');n['#base-prev'].click();const chosen=n['#base-date'].value;assert.notEqual(chosen,'2099-12-30');x.setDailyDates(['2099-12-30','2099-12-31']);assert.equal(n['#base-date'].value,chosen);assert.doesNotMatch(html,/<input\b[^>]*type="file"|<textarea\b/);assert.match(html,/<div id="daily-tools">[\s\S]*?id="daily-series"/);});
