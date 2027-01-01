@@ -1790,3 +1790,21 @@ test('DVS024h local mark window exact pair recovery, ages, strict invariant, gro
  assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
 });
 
+test('DVS024i actual private 42-session SPY rejection report VM only',{skip:!process.env.SPY_OPTION_REJECTION_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp04-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.SPY_OPTION_REJECTION_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(f.digest,'3c5452ee866945aa4e1bf02be92a6fc0aa3ec51f428722a267d9a0e68e7255d3');
+ assert.equal(await x.rpLoad(f.file,f.digest),true);assert.match(n['#rp04-status'].textContent,/42 sesijos.*9 kandidatai.*NO TRADE/);
+ assert.match(n['#rp04-rows'].innerHTML,/\+1063 \$/);assert.match(n['#rp04-rows'].innerHTML,/−3057 \$/);assert.match(n['#rp04-rows'].innerHTML,/−1474 \$/);assert.match(n['#rp04-rows'].innerHTML,/9 kainų poros su bid\/ask · 4 teigiamos/);
+ for(const r of p.rows)if(r.candidate)assert.ok(!n['#rp04-rows'].innerHTML.includes(r.candidate.contract));
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-compare'].innerHTML,/3 nėra planuotos datos · 1 trūksta paskutinių kainų/);assert.match(n['#rp04-rows'].innerHTML,/\+1063/);n['#rp04-spy-4_8w'].click();assert.match(n['#rp04-compare'].innerHTML,/5 nėra planuotos datos · 1 trūksta paskutinių kainų · 1 nėra rodomo bid\/ask/);
+ x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');assert.equal(n['#rp04-spy-controls'].hidden,true);
+});
+test('DVS024i three horizon rejection marks on one view, exact events, context, clock and no trade guards',async()=>{
+ const {fixture,raw}=require('./spy-option-rejection-local-fixture.cjs'),x=setup(),p=fixture(),f=raw(p),n=x.nodes,global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);assert.match(n['#rp04-status'].textContent,/3 sesijos.*2 kandidatai.*NO TRADE/);assert.match(n['#rp04-rows'].innerHTML,/−40 \$/);assert.match(n['#rp04-rows'].innerHTML,/2–4 savaitės.*N\/A/);assert.match(n['#rp04-rows'].innerHTML,/4–8 savaitės.*N\/A/);
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-rows'].innerHTML,/−40 \$/);assert.match(n['#rp04-compare'].innerHTML,/2 nėra planuotos datos/);n['#rp04-spy-4_8w'].click();assert.equal(n['#rp04-spy-4_8w']['aria-pressed'],'true');assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const edit of [z=>z.source_path_complete=true,z=>z.actual_profitability_verified=true,z=>z.policy.prior_cash_sessions=4,z=>z.signal_dates[0]='2026-08-10',z=>z.rows[0].prior_dates[4]='2026-08-09',z=>z.rows[0].prior_spots[0]=1000,z=>z.rows[0].event.prior_close_min=99,z=>z.rows[0].event.upper_breach_at='2026-08-11T16:00:00+00:00',z=>z.rows[0].event.lower_breach_at='2026-08-11T20:01:00+00:00',z=>z.rows[0].event.signal_spot=105,z=>z.rows[1].event.ambiguous_timestamps++,z=>z.rows[0].direction='P',z=>z.rows[0].candidate.contract='SPX261120C00100000',z=>z.rows[0].entry_seconds_before_cash_close=100,z=>z.rows[0].entry_mark.execution_at='2026-08-12T19:44:59+00:00',z=>z.rows[0].entry_mark.quote_freshness_verified=true,z=>z.rows[0].actual_net_option_profit_usd=80,z=>z.rows[0].gross_mark_points=2,z=>z.rows[0].conditional_100x_spread_mark_usd=90,z=>z.rows[0].spy_flow.supported_sign='positive',z=>z.rows[0].spxw_gex.center_usd=99,z=>z.summary.next_session.spread_positive=3,z=>z.summary.next_session.disjoint_planned.attempted=99,z=>z.context_comparisons.next_session.all.marks=99,z=>z.summary.next_session.status_counts.descriptive_mark_only=0,z=>z.rows[0].event.extra='raw']){const z=fixture();edit(z);const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),false,String(edit));assert.equal(n['#rp04-spy-controls'].hidden,true);}
+ const fits=raw(JSON.stringify(p)+' '.repeat(280000));assert.equal(await x.rpLoad(fits.file,fits.digest),true);
+ const large=raw(JSON.stringify(p)+' '.repeat(524288));assert.equal(await x.rpLoad(large.file,large.digest),false);
+ assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
+});
