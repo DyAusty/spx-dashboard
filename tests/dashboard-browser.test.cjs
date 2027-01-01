@@ -291,15 +291,15 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    const strategyTables=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
    await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');
    assert.equal(await page.locator('#strategy-archive').getAttribute('open'),null);
-   await waitText(page,'#strategy-families','Krypties tęsinys');
+   if(strategyTables.version===2){await waitText(page,'#strategy-families','Geriausios pagrįstos galimybės');await waitText(page,'#strategy-families','Sandorio nėra · 0 kontraktų');assert.ok(await page.locator('#strategy-families details').count());}else await waitText(page,'#strategy-families','Krypties tęsinys');
    await page.locator('#strategy-archive > summary').click();
-   assert.equal(await page.locator('#strategy-auto .strategy-row').count(),strategyTables.cohorts.length);
+   assert.equal(await page.locator('#strategy-auto-rows .strategy-row').count(),strategyTables.cohorts.length);
    assert.equal(await page.locator('#strategy-auto .strategy-cell').count(),strategyTables.cohorts.length*3);
    await waitText(page,'#strategy-auto-rows','Kainos atmetimas');await waitText(page,'#strategy-auto-rows','Straddle');
    assert.equal(await page.locator('#strategy-auto input').count(),0);assert.doesNotMatch(await page.locator('#strategy-auto').textContent(),/SHA|provider|UW/);
    for(const [id,index,observed,candidates] of [['M02',0,33,45],['M02',1,2,45],['S01',0,0,13]]){
     const rowIndex=strategyTables.cohorts.findIndex(c=>c.id===id);
-    const cell=page.locator('#strategy-auto .strategy-row').nth(rowIndex).locator('.strategy-cell').nth(index);
+    const cell=page.locator('#strategy-auto-rows .strategy-row').nth(rowIndex).locator('.strategy-cell').nth(index);
     assert.ok((await cell.textContent()).includes(observed+'/'+candidates+' kainų porų'));
     const width=await cell.locator('.strategy-observation-fill').evaluate(e=>parseFloat(e.style.width));assert.ok(Math.abs(width-100*observed/candidates)<0.001);
    }

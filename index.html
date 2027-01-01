@@ -3366,14 +3366,28 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  const ok=b=>{if(!b)throw Error('Invalid public strategy aggregate')};
  const keys=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===k.slice().sort().join(',');
  const day=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d).toISOString().slice(0,10)===d;
- ok(keys(next,['version','cohorts'])&&next.version===1&&Array.isArray(next.cohorts)&&next.cohorts.length>0&&next.cohorts.length<=500);
+ ok((next.version===1&&keys(next,['version','cohorts'])||next.version===2&&keys(next,['version','cohorts','adaptive']))&&Array.isArray(next.cohorts)&&next.cohorts.length>0&&next.cohorts.length<=500);
+ const n=x=>Number.isSafeInteger(x)&&x>=0&&x<=5000, f=Number.isFinite;
+ if(next.version===2){
+  const a=next.adaptive;
+  ok(keys(a,['as_of','first','train_last','check_first','check_last','available','expected','holds','strategies','forward','hypothetical_cost','executable'])&&[a.as_of,a.first,a.train_last,a.check_first,a.check_last].every(day)&&a.first<=a.train_last&&a.train_last<a.check_first&&a.check_first<=a.check_last&&a.check_last<=a.as_of&&[a.available,a.expected].every(n)&&a.available>0&&a.available<=a.expected&&a.executable===false&&f(a.hypothetical_cost)&&a.hypothetical_cost>=0);
+  ok(Array.isArray(a.holds)&&a.holds.length<=5000&&a.holds.every((v,i)=>n(v)&&v>0&&(!i||a.holds[i-1]<v))&&Array.isArray(a.strategies)&&a.strategies.length<=8);
+  const seen=new Set();
+  for(const r of a.strategies){
+   ok(keys(r,['family','side','hold_sessions','expiry_rank','dte_median','train_n','test_n','observed','eligible','mean_usd','mean_return','drawdown_usd','gain_loss','status'])&&['momentum','rejection','breakout','contraction'].includes(r.family)&&['C','P'].includes(r.side)&&!seen.has(r.family+':'+r.side));
+   seen.add(r.family+':'+r.side);
+   ok([r.hold_sessions,r.expiry_rank,r.train_n,r.test_n,r.observed,r.eligible].every(n)&&a.holds.includes(r.hold_sessions)&&r.expiry_rank>0&&r.train_n>0&&r.test_n<=r.observed&&r.observed<=r.eligible&&f(r.dte_median)&&r.dte_median>=0&&['train_failed','check_failed','missing','research'].includes(r.status));
+   ok([r.mean_usd,r.mean_return,r.drawdown_usd].every(v=>r.test_n?f(v):v===null)&&(r.drawdown_usd===null||r.drawdown_usd>=0)&&(r.gain_loss===null||r.test_n>0&&f(r.gain_loss)&&r.gain_loss>=0)&&(r.status!=='research'||r.test_n>0));
+  }
+  const p=a.forward;ok(keys(p,['available','expected','observed','eligible','nonoverlap','mean_usd'])&&[p.available,p.expected,p.observed,p.eligible,p.nonoverlap].every(n)&&p.available<=p.expected&&p.nonoverlap<=p.observed&&p.observed<=p.eligible&&p.eligible<=p.expected&&(p.nonoverlap?f(p.mean_usd):p.mean_usd===null));
+ }
  const map=new Map();
  for(const c of next.cohorts){
   ok(keys(c,['id','family','variant','first','last','horizons'])&&/^[A-Z][0-9]{2,4}$/.test(c.id)&&!map.has(c.id)&&['momentum','rejection','volatility_straddle','volatility_single_leg'].includes(c.family)&&['1m','15m','exact_pair'].includes(c.variant)&&day(c.first)&&day(c.last)&&c.first<=c.last&&Array.isArray(c.horizons)&&c.horizons.length===3);
   c.horizons.forEach((h,i)=>ok(keys(h,['horizon','attempted','candidates','observed','positive','indicative_usd'])&&h.horizon===['next_session','2_4w','4_8w'][i]&&[h.attempted,h.candidates,h.observed,h.positive].every(x=>Number.isSafeInteger(x)&&x>=0)&&h.attempted>0&&h.attempted<=5000&&h.positive<=h.observed&&h.observed<=h.candidates&&h.candidates<=h.attempted&&(h.observed===0?h.indicative_usd===null:Number.isFinite(h.indicative_usd))));
   ok(c.horizons.every(h=>h.attempted===c.horizons[0].attempted));map.set(c.id,c);
  }
- if(prior){ok(prior.version===1&&Array.isArray(prior.cohorts)&&new Set(prior.cohorts.map(c=>c.id)).size===prior.cohorts.length);for(const c of prior.cohorts)ok(JSON.stringify(map.get(c.id))===JSON.stringify(c));}
+ if(prior){ok([1,2].includes(prior.version)&&(prior.version!==2||next.version===2&&next.adaptive.as_of>=prior.adaptive.as_of)&&Array.isArray(prior.cohorts)&&new Set(prior.cohorts.map(c=>c.id)).size===prior.cohorts.length);for(const c of prior.cohorts)ok(JSON.stringify(map.get(c.id))===JSON.stringify(c));}
  return JSON.stringify(next)+'\n';
 };
  const lab=document.querySelector?.('#risk-lab');
@@ -3399,6 +3413,23 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  function render(next){
     const overview=document.querySelector?.('#strategy-families');
   if(overview){
+    if(next.version===2){
+      const a=next.adaptive, names={momentum:'Krypties tęsinys',rejection:'Kainos atmetimas',breakout:'Pramušimas',contraction:'Volatilumo susitraukimas + tęsinys'};
+      const amounts=x=>x===null?'N/A':(x>0?'+':x<0?'−':'')+Math.abs(x).toLocaleString('lt-LT',{maximumFractionDigits:2})+' USD';
+      const card=r=>{
+        const el=text('div','','strategy-row'),title=text('div','','strategy-title');
+        title.append(text('span',names[r.family]+' · '+(r.side==='C'?'CALL':'PUT')),text('small',r.status==='research'?'Tyrimui':'Nepatvirtinta'));el.append(title);
+        el.append(text('p',r.hold_sessions+' ses. laikymas · DTE mediana '+r.dte_median));
+        el.append(text('p',amounts(r.mean_usd)+' vid. indikacinė suma · '+r.test_n+' nepersidengiantys stebėjimai · '+r.observed+'/'+r.eligible+' kainų porų'));
+        return el;
+      };
+      const candidates=a.strategies.filter(r=>r.status==='research'),rest=a.strategies.filter(r=>r.status!=='research');
+      const detail=text('details','','detail-group');detail.append(text('summary','Kitos tirtos strategijos ('+rest.length+')'),...rest.map(card));
+      overview.replaceChildren(text('h3','Geriausios pagrįstos galimybės'),text('p','Sandorio nėra · 0 kontraktų · '+a.as_of),text('p',a.available+'/'+a.expected+' istorinių sesijų · tiriamos laikymo trukmės: '+(a.holds.join(', ')||'N/A')+' ses.'),
+        text('p','Tyrimas, ne vykdomi sandoriai; orientacinės sumos su '+a.hypothetical_cost+' USD hipotetinėmis sąnaudomis.'),
+        ...(candidates.length?candidates.map(card):[text('p','Nėra atranką praėjusio varianto.')]),detail,
+        text('p','2027 patikra: '+(a.forward.nonoverlap?a.forward.nonoverlap+' stebėjimai · '+amounts(a.forward.mean_usd):'N/A · dar nėra užbaigtų porų')));
+    }else{
     const cards=[];
     for(const [id,title] of Object.entries(labels)){
       const sample=next.cohorts.filter(c=>c.family===id);
@@ -3409,7 +3440,8 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
       item.append(text('span',title),text('small',coverage+' · imčių '+sample.length));
       cards.push(item);
     }
-    overview.replaceChildren(text('p','Įėjimo ir išėjimo kainų porų aprėptis skirtinguose testuose. Imtys gali persidengti.'),...cards);
+    overview.replaceChildren(text('p','Naujos atrankos suvestinė dar nepasiekiama. Archyvinių testų aprėptis; imtys gali persidengti.'),...cards);
+    }
   }
   const cards=next.cohorts.map(c=>{
    const card=document.createElement('div');card.className='strategy-row';

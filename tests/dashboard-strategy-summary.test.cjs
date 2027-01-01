@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'ind
 const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const fixture=()=>JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json'),'utf8'));
 class Node{constructor(){this.children=[];this._text='';this.className='';this.style={};this.attrs={}}setAttribute(k,v){this.attrs[k]=v}get textContent(){return this._text+this.children.map(c=>c.textContent).join(' ')}set textContent(v){this._text=String(v);this.children=[]}append(...xs){this.children.push(...xs)}replaceChildren(...xs){this.children=xs;this._text=''}}
-function setup(payload=fixture()){const status=new Node(),rows=new Node();let current=payload,fail=false,tick;const c={document:{getElementById:k=>k.endsWith('status')?status:rows,createElement:()=>new Node(),addEventListener(){},hidden:false},fetch:async()=>fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)},AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}};vm.runInNewContext(script,c);const settle=()=>new Promise(setImmediate);return {status,rows,settle,async refresh(p,offline=false){current=p;fail=offline;tick();await settle()}};}
+function setup(payload=fixture()){const status=new Node(),rows=new Node(),overview=new Node();let current=payload,fail=false,tick;const c={document:{getElementById:k=>k.endsWith('status')?status:rows,createElement:()=>new Node(),querySelector:k=>k==='#strategy-families'?overview:null,addEventListener(){},hidden:false},fetch:async()=>fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)},AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}};vm.runInNewContext(script,c);const settle=()=>new Promise(setImmediate);return {status,rows,overview,settle,async refresh(p,offline=false){current=p;fail=offline;tick();await settle()}};}
 test('Automatic strategy results, all three horizons, no file or hash and strict aggregate fields',async()=>{
  const p=fixture(),x=setup(p);await x.settle();
  assert.equal(x.rows.children.length,p.cohorts.length);assert.equal(x.rows.children[0].children[1].children.length,3);assert.match(x.rows.textContent,/Kainos atmetimas.*Straddle/);assert.match(x.rows.textContent,/N\/A/);
@@ -38,4 +38,15 @@ test('DVS026a exact price-pair coverage, no candidates and genuine zero stay dis
  assert.match(cells[2].textContent,/0 \$.*1\/1 kainų porų.*0 teig. iš 1/);assert.equal(ratio(cells[2]),100);assert.doesNotMatch(cells[2].textContent,/N\/A/);
  const saved=x.rows.textContent,invalid=structuredClone(q);invalid.cohorts.at(-1).horizons[2].observed=2;await x.refresh(invalid);
  assert.match(x.status.textContent,/paskutinė patvirtinta/);assert.equal(x.rows.textContent,saved);await x.refresh(q,true);assert.equal(x.rows.textContent,saved);
+});
+
+
+test('Adaptive strategy aggregate migrates automatically, archive preserved and trade gate stays closed',async()=>{
+ const p=fixture(),old={version:1,cohorts:p.cohorts},x=setup(old);await x.settle();
+ const adaptive={as_of:'2026-12-31',first:'2026-01-27',train_last:'2026-09-09',check_first:'2026-09-10',check_last:'2026-12-31',available:235,expected:235,holds:[1,3],strategies:[{family:'momentum',side:'P',hold_sessions:1,expiry_rank:9,dte_median:17,train_n:36,test_n:22,observed:33,eligible:42,mean_usd:75.68,mean_return:.077,drawdown_usd:1812,gain_loss:1.78,status:'research'}],forward:{available:0,expected:0,observed:0,eligible:0,nonoverlap:0,mean_usd:null},hypothetical_cost:2,executable:false};
+ const q={version:2,cohorts:p.cohorts,adaptive};await x.refresh(q);
+ assert.match(x.overview.textContent,/Sandorio nėra · 0 kontraktų/);assert.match(x.overview.textContent,/Krypties tęsinys · PUT.*1 ses. laikymas/);assert.match(x.overview.textContent,/33\/42 kainų porų/);assert.match(x.overview.textContent,/2027 patikra: N\/A/);
+ assert.equal(x.rows.children.length,p.cohorts.length);const saved=x.overview.textContent;
+ for(const mutate of [v=>v.adaptive.executable=true,v=>v.adaptive.strategies[0].contract='raw',v=>v.adaptive.strategies[0].observed=99,v=>v.adaptive.forward.mean_usd=0]){const bad=structuredClone(q);mutate(bad);await x.refresh(bad);assert.match(x.status.textContent,/paskutinė patvirtinta/);assert.equal(x.overview.textContent,saved);}
+ await x.refresh(old);assert.equal(x.overview.textContent,saved);
 });
