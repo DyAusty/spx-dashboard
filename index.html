@@ -1214,14 +1214,15 @@ function drawLatestGex(day,chosen,m){
   if(nyDay(member.target)!==chosen){status.textContent='Gamma flip N/A šiai datai · patikrinta '+nyDay(member.target);return;}
   items=member.grid.map(r=>({label:r.spot.toFixed(1),value:r.value?.center_usd,radius:r.value?.unknown_radius_usd}));
  }else if(hedgeChartMode==='gex'&&mode==='time'){
-  if(!member.points.some(p=>p.date===chosen)){status.textContent='GEX laiko kreivė N/A šiai datai · iki '+nyDay(member.target);return;}
-  items=member.points.map(p=>({label:p.date,value:p.modeled_gex?.center_usd,radius:p.modeled_gex?.unknown_radius_usd}));
+  if(chosen<m.date||chosen>nyDay(member.target)){status.textContent='GEX laiko kreivė N/A šiai datai · iki '+nyDay(member.target);return;}
+  const points=member.points.filter(p=>p.date<=chosen);items=points.map(p=>({label:p.date,value:p.modeled_gex?.center_usd,radius:p.modeled_gex?.unknown_radius_usd}));
+  if(!points.some(p=>p.date===chosen))summary.textContent='Paskutinė apskaičiuota uždarymo sesija '+points.at(-1)?.date+'; pasirinkto AM momento GEX atskirai nepateiktas. ';
  }else{
   const points=member.points.filter(p=>p.date===chosen),point=points.find(p=>detailInstant(p.target)===detailInstant(member.target))??points.find(p=>p.kind==='session_close');
   if(!point){status.textContent='Pasirinkto tikslo paviršius N/A · iki '+nyDay(member.target);return;}
   items=point.cells.map(c=>{const k=charm?c.value?.[gc('charm-scope').value]?.charm:c.value;return {label:vanna?(100*c.iv_shock_decimal).toFixed(1)+'%':c.spot.toFixed(1),value:k?.center_usd,radius:k?.unknown_radius_usd};});
  }
- latestBars(svg,items);summary.textContent=chosen+' · sąlyginiai modelio centrai, ne rinkos prognozė.';status.textContent='Dalinė aprėptis; tikslus BUY/SELL nepatvirtintas.';
+ latestBars(svg,items);summary.textContent+=chosen+' · sąlyginiai modelio centrai, ne rinkos prognozė.';status.textContent='Dalinė aprėptis; tikslus BUY/SELL nepatvirtintas.';
 }
 function drawLatestStrikes(m){
  strikeModeTitle();st('source').textContent=m.date+' · '+m.strikes.length+' strike lygių · modelis nuo '+m.generation_start;
