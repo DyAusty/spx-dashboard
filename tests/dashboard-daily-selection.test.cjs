@@ -1,0 +1,69 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+const model=(day,target,n)=>[day,target,0,...Array.from({length:6},()=>[n,2,false]),[],[]];
+const source=()=>({version:2,series:{
+ SPX24:[model('2024-02-02','2024-02-05',100),model('2024-02-05','2024-02-06',200)],
+ SPX:[model('2026-03-19','2026-03-20',300)],SPXW:[model('2026-03-20','2026-03-23',400)],
+ SPY_flow:[['2026-03-19',1,2,3]],SPXW_flow:[['2026-03-20',4,5,6]]
+}});
+class Node{
+ constructor(id){this.id=id;this.hidden=false;this.disabled=false;this.value='';this._text='';this._html='';this.children=[];this.attrs={};this.style={};}
+ get textContent(){return this._text+this.children.map(c=>typeof c==='string'?c:c.textContent).join('');}
+ set textContent(x){this._text=String(x);this.children=[];this._html='';}
+ get innerHTML(){return this._html;}
+ set innerHTML(x){this._html=x;this.children=[];this._text='';}
+ replaceChildren(...xs){this.children=xs;this._text='';this._html='';if(xs[0]?.value!==undefined)this.value=xs[0].value;}
+ append(...xs){this.children.push(...xs);}
+ get selectedIndex(){return Math.max(0,this.children.findIndex(x=>x.value===this.value));}
+ setAttribute(k,v){this.attrs[k]=v;}
+ removeAttribute(k){delete this.attrs[k];}
+ addEventListener(ev,fn){this[ev]=fn;}
+ before(){}
+}
+function setup(payload=source()){
+ const ids='box state series metric info content meta values plot span levels note coverage coverage-list'.split(' ');
+ const nodes=Object.fromEntries(ids.map(k=>[k,new Node(k)]));
+ const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick;
+ const context={baseEl:date,publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
+  document:{getElementById:id=>nodes[id.slice(6)],querySelector:()=>new Node('panel'),createElement:()=>new Node('created'),body:{classList:{toggle(){}}},addEventListener(){},hidden:false},
+  Option:function(s,v){this.value=v??s;this.textContent=s;},
+  initBase(){this.dailyFeed.show(date.value)},renderBase(){this.dailyFeed.show(date.value)},
+  fetch:async()=>fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)},AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
+ };
+ // Bind top-level functions to the VM object regardless of strict mode.
+ context.initBase=()=>context.dailyFeed.show(date.value);context.renderBase=context.initBase;
+ vm.runInNewContext(script,context);
+ const settle=()=>new Promise(setImmediate);
+ return {nodes,date,context,settle,select(key){nodes.series.value=key;nodes.series.onchange()},choose(d){date.value=d;context.dailyFeed.show(d)},async refresh(next,offline=false){current=next;fail=offline;tick();await settle()}};
+}
+test('DVS025a exact selected series, missing clears, prefix chart, and target never falls back',async()=>{
+ const x=setup();await x.settle();
+ const {nodes:n,context:c}=x;
+ x.select('SPX24');const orig=x.date.value;
+ assert.match(n.info.textContent,/2024-02-02.*1 ses. iki pasirinktos datos/);
+ assert.equal(c.dailyFeed.target(orig),'2024-02-05');
+ assert.doesNotMatch(n.info.textContent,/2024-02-05/);
+ assert.doesNotMatch(n.plot.innerHTML,/2024-02-05/);
+ x.select('SPY_flow');assert.equal(x.date.value,orig);assert.equal(n.series.value,'SPY_flow');assert.match(n.info.textContent,/SPY .*N\/A/);
+ assert.equal(c.dailyFeed.target(orig),'');assert.equal(n.content.hidden,true);assert.equal(n.plot.innerHTML,'');assert.equal(n.values.children.length,0);assert.equal(n.note.textContent,'');
+ x.choose('2026-03-19');assert.equal(n.series.value,'SPY_flow');assert.equal(n.content.hidden,false);assert.equal(c.dailyFeed.target(x.date.value),'');assert.match(n.info.textContent,/SPY .*1 ses./);
+ x.select('SPXW');assert.equal(x.date.value,'2026-03-19');assert.equal(c.dailyFeed.target(x.date.value),'');assert.match(n.info.textContent,/SPXW .*N\/A/);
+ x.select('');assert.equal(x.date.value,'2026-03-19');assert.equal(c.dailyFeed.target(x.date.value),'2026-03-20');assert.equal(n.series.value,'');
+});
+test('DVS025a append/recheck/failure preserves choice, prefix and last good coverage; changed prior rejected',async()=>{
+ const base=source(),x=setup(base);await x.settle();x.select('SPX24');const n=x.nodes,chart=n.plot.innerHTML,info=n.info.textContent;
+ assert.equal(n['coverage-list'].children.length,5);assert.match(n.state.textContent,/ne rinkos data/);
+ const appended=structuredClone(base);appended.series.SPX24.push(model('2024-02-06','2024-02-07',888));await x.refresh(appended);
+ assert.equal(x.date.value,'2024-02-02');assert.equal(n.series.value,'SPX24');assert.equal(n.plot.innerHTML,chart);assert.equal(n.info.textContent,info);
+ assert.match(n['coverage-list'].textContent,/2024-02-06.*3 ses./);
+ await x.refresh(appended);assert.match(n.state.textContent,/failas patikrintas/);
+ const changed=structuredClone(appended);changed.series.SPX24[0][3][0]=999;await x.refresh(changed);
+ assert.match(n.state.textContent,/paskutinė gauta suvestinė.*Paskutinė patikra/);assert.equal(n.plot.innerHTML,chart);
+ await x.refresh(appended,true);assert.match(n.state.textContent,/Paskutinė patikra/);assert.equal(n.info.textContent,info);
+ await x.refresh(appended);assert.match(n.state.textContent,/ne rinkos data/);
+});

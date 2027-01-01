@@ -1808,3 +1808,6 @@ test('DVS024i three horizon rejection marks on one view, exact events, context, 
  const large=raw(JSON.stringify(p)+' '.repeat(524288));assert.equal(await x.rpLoad(large.file,large.digest),false);
  assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
 });
+
+// DVS025a: verify the separate automatic daily-feed script as well.
+require("./dashboard-daily-selection.test.cjs");
