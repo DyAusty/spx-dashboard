@@ -3472,7 +3472,7 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
    if(!response.ok)throw Error('fetch');
    const body=await response.text();
    if(body!==last){const next=JSON.parse(body);validate(next,data);render(next);data=next;last=body;}
-   status.textContent=data.cohorts.length+' tyrimų imtys · atnaujinta automatiškai';
+   status.textContent=(data.version===2?data.adaptive.strategies.length+' strategijų variantai':data.cohorts.length+' tyrimų imtys')+' · atnaujinta automatiškai';
   }catch{status.textContent=data?'Atnaujinti nepavyko · rodoma paskutinė patvirtinta suvestinė.':'N/A · Strategijų suvestinė nepasiekiama.';}
   finally{clearTimeout(timer);pending=false;}
  }
