@@ -563,7 +563,7 @@ function renderExpiry(p,status){
  const peak=model.reduce((a,b)=>Math.abs(a.modeled_base_hedge_release.center_usd)>=Math.abs(b.modeled_base_hedge_release.center_usd)?a:b);
  const m=peak.modeled_base_hedge_release,description=m.center_usd>0?'BUY':m.center_usd<0?'SELL':'zero';
  exEl('comment').textContent='Largest net modeled release: '+peak.settlement.slice(0,10)+' · '+description+'. '+(m.low_usd<=0&&m.high_usd>=0?'Range includes zero. ':'')+p.unmapped_settlement_rows+' rows have unverified settlement.';
- if(status==='GITHUB AGGREGATE ·'&&hedgeChartMode==='expiry'){if(latestModel?.as_of===p.as_of){renderExpiryGross(p,currentGrossWrapper(latestModel));}else{loadExpiryGross();renderExpiryGross(p);}}
+ if(status==='GITHUB AGGREGATE ·'&&hedgeChartMode==='expiry'){if(modelFor(p.as_of.slice(0,10))?.as_of===p.as_of){renderExpiryGross(p,currentGrossWrapper(modelFor(p.as_of.slice(0,10))));}else{loadExpiryGross();renderExpiryGross(p);}}
 }
 function acceptExpiry(raw){const p=JSON.parse(raw);if(!validateExpiry(p))throw Error('schema');renderExpiry(p,'LOCAL PRIVATE EXPIRY SCHEDULE · not transmitted or persisted.');}
 exEl('file').addEventListener('change',async()=>{const token=++expiryRead,f=exEl('file').files?.[0];renderExpiry(null,f?'Reading local expiry JSON…':'No expiry schedule loaded.');if(!f)return;try{if(!exCount(f.size)||f.size<=0||f.size>262144)throw Error('size');const raw=await f.text();if(token===expiryRead)acceptExpiry(raw);}catch(e){if(token===expiryRead){exEl('file').value='';renderExpiry(null,'Expiry file rejected · invalid or inconsistent schedule.');}}});
@@ -1185,8 +1185,9 @@ selectTab('flow');
 let dailyFeed=null,baseChosenByUser=false;
 const legacyDay=d=>rows.some(r=>r.date===d);
 const baseEl=document.querySelector('#base-date'),baseStatus=document.querySelector('#base-status');
-let publicBases=[],publicForwardState="loading",latestModel=null;
-function availableBase(day){const m=latestModel;if(m?.date===day){const f=m.endpoints.find(e=>nyDay(e.target)===targetEl.value)??m.endpoints[0];return {date:day,forward:f,expiry:m.expiry_schedule,currentModel:m};}return publicBases.find(b=>b.date===day);}
+let publicBases=[],publicForwardState="loading",latestModel=null,latestModelPending=true,modelByDate=new Map(),modelDatePending=new Set(),modelDateMissing=new Map();
+function modelFor(day){return latestModel?.date===day?latestModel:modelByDate.get(day);}
+function availableBase(day){const m=modelFor(day);if(m){const f=m.endpoints.find(e=>nyDay(e.target)===targetEl.value)??m.endpoints[0];return {date:day,forward:f,expiry:m.expiry_schedule,currentModel:m};}return publicBases.find(b=>b.date===day);}
 
 function validateLatestModel(m){
  const keys=['action','actual_known_at_verified','as_of','charm_surface','daily_path','date','endpoints','expiries','expiry_dates','expiry_schedule','gamma_flip','gamma_surface','generation_start','gex_calendar','gross_expiry','kind','root','schema_version','strikes','vanna_surface'];
@@ -1232,7 +1233,11 @@ function drawLatestStrikes(m){
  latestBars(strikeChart,rows.map(r=>({label:r.value,value:r[keys+'_center_usd'],radius:r[keys+'_unknown_radius_usd']})));st('summary').textContent=rows.length+'/'+m.strikes.length+' lygių · mln. USD · visi galiojimai';st('detail').textContent='';st('caption').textContent='Įvertinta dalinė pozicijų aprėptis; pasirink strike lauke.';
 }
 function loadLatestModel(){
- fetch('data/model-latest.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.json()}).then(p=>{const m=validateLatestModel(p);if(!m)throw Error('schema');latestModel=m;initBase();}).catch(()=>{});
+ fetch('data/model-latest.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.json()}).then(p=>{const m=validateLatestModel(p);if(!m)throw Error('schema');latestModel=m;modelByDate.set(m.date,m);initBase();}).catch(()=>{}).finally(()=>{latestModelPending=false;if(baseEl.value)loadDateModel(baseEl.value);});
+}
+function loadDateModel(day){
+ if(!validCalendarDate(day)||modelFor(day)||latestModelPending||modelDatePending.has(day)||Date.now()-(modelDateMissing.get(day)||0)<300000)return;
+ modelDatePending.add(day);fetch('data/model-detail/'+day+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.json()}).then(p=>{const m=validateLatestModel(p);if(!m||m.date!==day)throw Error('schema');modelByDate.set(day,m);if(baseEl.value===day)renderBase();}).catch(()=>{modelDateMissing.set(day,Date.now());}).finally(()=>modelDatePending.delete(day));
 }
 
 function validatePublicBases(data){
@@ -1802,14 +1807,14 @@ function setStrikeFilter(mode,kind){
  if(mode){strikeMode=mode;++strikeIntervalRequest;strikeInterval=null;strikeExpiry=null;heatExpiry=null;}if(kind){strikeFilter=kind;strikeFocus=null;st('focus').value='';}
  for(const s of ['live','trades','gex','dex','flow','heat','all','target'])st(s).setAttribute('aria-pressed',String(s===strikeMode||s===strikeFilter));
  strikeModeTitle();syncStrikeExpiryControl();
- if(latestModel?.date===baseEl.value){drawLatestStrikes(latestModel);return;}
+ if(modelFor(baseEl.value)){drawLatestStrikes(modelFor(baseEl.value));return;}
  if(strikeBase){if(strikeMode==='flow'&&!strikeInterval)loadStrikeInterval();else drawStrikeLevels();}
 }
 for(const s of ['live','trades','gex','dex','flow','heat'])st(s).addEventListener('click',()=>setStrikeFilter(s,null));
 for(const s of ['all','target'])st(s).addEventListener('click',()=>setStrikeFilter(null,s));
 st('expiry-select').addEventListener('change',()=>{const v=st('expiry-select').value;if(strikeMode==='heat'){heatExpiry=v||null;if(strikeBase)drawStrikeLevels();return;}strikeExpiry=v==='target'||v==='all'?null:v;strikeFilter=v==='all'?'all':'target';st('all').setAttribute('aria-pressed',String(strikeFilter==='all'));st('target').setAttribute('aria-pressed',String(strikeFilter==='target'));if(strikeBase)drawStrikeLevels();});
-st('focus').addEventListener('change',()=>{strikeFocus=st('focus').value===''?null:Number(st('focus').value);if(latestModel?.date===baseEl.value)drawLatestStrikes(latestModel);else if(strikeBase)drawStrikeLevels();});
-st('reset').addEventListener('click',()=>{strikeFocus=null;st('focus').value='';if(latestModel?.date===baseEl.value)drawLatestStrikes(latestModel);else if(strikeBase)drawStrikeLevels();});
+st('focus').addEventListener('change',()=>{strikeFocus=st('focus').value===''?null:Number(st('focus').value);if(modelFor(baseEl.value))drawLatestStrikes(modelFor(baseEl.value));else if(strikeBase)drawStrikeLevels();});
+st('reset').addEventListener('click',()=>{strikeFocus=null;st('focus').value='';if(modelFor(baseEl.value))drawLatestStrikes(modelFor(baseEl.value));else if(strikeBase)drawStrikeLevels();});
 function focusStrikeEvent(e){
  const g=e.target?.closest?.('[data-strike]');if(!g)return;
  strikeFocus=Number(g.getAttribute('data-strike'));if(strikeMode==='heat'){heatExpiry=g.getAttribute('data-heat-expiry');syncStrikeExpiryControl();}
@@ -3215,7 +3220,7 @@ rp('spy-open').addEventListener('change',()=>{if(rpReport?.kind===rpSKind){rpSOp
 
 function renderBase(){
  if(volSession)volSession.value='';
- const day=baseEl.value,b=availableBase(day);
+ const day=baseEl.value,b=availableBase(day);loadDateModel(day);
  document.querySelector('#trade-current-research')?.dispatchEvent?.(new Event('baseview'));
  swRender();
  ++expiryRead;++forwardRead;
@@ -3316,25 +3321,66 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   q('span').textContent=labels[k]+' · '+rows[start][0]+' – '+row[0]+' · '+values.length+' ses. · '+(flow?'vnt.':'mln. USD');
   levels(row,k);q('note').textContent=flow?'Tik sandorių kiekiai. Apsidraudimo skaičiavimo šiai serijai nėra. Neklasifikuoti kiekiai rodomi atskirai.':'Bendras hedge iki kitos sesijos, kai SPX +1 % ir IV +1 p. p. Teigiamas – pirkimas, neigiamas – pardavimas. Modelio centras ± neaiškios krypties poveikis. Dalinė aprėptis reiškia, kad dalis pozicijų neįvertinta. Pradinė pozicija lygi nuliui. Faktinis duomenų gavimo laikas nepatvirtintas.';
  }
+
+ const fullMetrics=['gex','dex','gamma_price_only','charm_time_only','vanna_iv_only','total_joint'];
+ let levelIndex=null,levelIndexAt=0,levelIndexPending=false,levelCache=new Map(),levelPending=new Set(),levelFailed=new Map();
+ function validLevelIndex(p){
+  const allowed=['SPX24','SPX','SPXW','SPY'],iso=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&new Date(d).toISOString().slice(0,10)===d;
+  return p?.schema_version===1&&p.kind==='public_daily_level_index'&&Array.isArray(p.entries)&&p.entries.length<=1000&&new Set(p.entries.map(e=>e.file)).size===p.entries.length&&p.entries.every(e=>allowed.includes(e.series)&&/^\d{4}-\d{2}-w[1-5]$/.test(e.period)&&e.file==='data/model-levels/'+e.series+'-'+e.period+'.json'&&/^[a-f0-9]{64}$/.test(e.sha256)&&Number.isSafeInteger(e.bytes)&&e.bytes>0&&e.bytes<900000&&Array.isArray(e.dates)&&e.dates.length<=7&&e.dates.every((d,i)=>iso(d)&&(!i||d>e.dates[i-1])));
+ }
+ function validLevelPartition(p,e){
+  if(p?.schema_version!==1||p.kind!=='public_daily_strike_expiry_groups'||p.series!==e.series||p.period!==e.period||p.unit_usd!==10000||!Array.isArray(p.rows)||p.rows.length!==e.dates.length||JSON.stringify(p.metrics)!==JSON.stringify(fullMetrics))return false;
+  const valid=(r,label,i,a)=>Array.isArray(r)&&r.length===2+fullMetrics.length&&(label==='strike'?Number.isFinite(r[0]):typeof r[0]==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r[0]))&&(!i||r[0]>a[i-1][0])&&Number.isSafeInteger(r[1])&&r[1]>0&&r.slice(2).every(t=>Array.isArray(t)&&t.length===2&&(t[0]===null||Number.isSafeInteger(t[0]))&&(t[1]===null||Number.isSafeInteger(t[1])&&t[1]>=0));
+  return p.rows.every((r,i)=>Array.isArray(r)&&r.length===4&&r[0]===e.dates[i]&&Array.isArray(r[2])&&Array.isArray(r[3])&&r[2].length>0&&r[3].length>0&&r[2].every((v,j,a)=>valid(v,'strike',j,a))&&r[3].every((v,j,a)=>valid(v,'expiry',j,a))&&r[2].reduce((n,v)=>n+v[1],0)===r[3].reduce((n,v)=>n+v[1],0));
+ }
+ function detailEntry(day,key){return levelIndex?.entries.find(e=>e.series===key&&e.dates.includes(day));}
+ function refreshLevelIndex(){
+  if(levelIndexPending||Date.now()-levelIndexAt<300000)return;
+  levelIndexPending=true;levelIndexAt=Date.now();
+  fetch('data/model-levels-index.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.json();}).then(p=>{if(!validLevelIndex(p))throw Error('schema');levelIndex=p;const k=exactKey(date.value);if(k)requestLevel(date.value,k);}).catch(()=>{}).finally(()=>{levelIndexPending=false;});
+ }
+ function requestLevel(day,key){
+  if(!['SPX24','SPX','SPXW'].includes(key))return;
+  refreshLevelIndex();const e=detailEntry(day,key);if(!e||levelCache.has(e.sha256)||levelPending.has(e.sha256)||Date.now()-(levelFailed.get(e.sha256)||0)<300000)return;
+  levelPending.add(e.sha256);
+  fetch(e.file,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.text();}).then(async raw=>{
+   if(raw.length!==e.bytes)throw Error('bytes');
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),n=>n.toString(16).padStart(2,'0')).join('');
+   if(hash!==e.sha256)throw Error('digest');
+   const p=JSON.parse(raw);if(!validLevelPartition(p,e))throw Error('schema');levelCache.set(e.sha256,p);
+   if(date.value===day&&exactKey(day)===key&&rows?.some(r=>r[0]===day))render();
+  }).catch(()=>{levelFailed.set(e.sha256,Date.now());}).finally(()=>levelPending.delete(e.sha256));
+ }
+ function fullLevels(day,key,metric){
+  // The already verified newest detail is immediately usable before the historical partition sync.
+  const current=typeof modelFor==='function'?modelFor(day):typeof latestModel!=='undefined'&&latestModel?.date===day?latestModel:null;
+  if(key==='SPX'&&current){
+   const m=fullMetrics[metric],pack=rs=>rs.map(r=>[r.value,r[m+'_center_usd']===null?null:r[m+'_center_usd']/10000,r[m+'_unknown_radius_usd']===null?null:r[m+'_unknown_radius_usd']/10000]);
+   return [pack(current.strikes),pack(current.expiries)];
+  }
+  const e=detailEntry(day,key),p=e&&levelCache.get(e.sha256),row=p?.rows.find(r=>r[0]===day);
+  return row?[row[2],row[3]].map(rs=>rs.map(r=>[r[0],...r[2+metric]])):null;
+ }
  function levels(r,k){
-  const area=q('levels');area.replaceChildren();
-  if(flow)return;
-  const col=[1,0,0,2,3,4][k];if(!col)return;
-  for(const [index,title] of [[9,'Strike'],[10,'Galiojimo data']]){
+  const area=q('levels');area.replaceChildren();if(flow)return;
+  const key=exactKey(r[0]);requestLevel(r[0],key);const full=fullLevels(r[0],key,k);
+  const oldCol=[1,0,0,2,3,4][k];if(!full&&!oldCol)return;
+  for(const [idx,title] of [[0,'Strike'],[1,'Galiojimo data']]){
    const box=document.createElement('div'), head=document.createElement('p');
-   head.textContent=title+' · '+labels[k]+' · mln. USD';
-   box.append(head);
-   const max=Math.max(1,...r[index].map(v=>Math.abs(v[col]??0)));
-   for(const v of r[index]){
-    const line=document.createElement('div'),bar=document.createElement('span'),stick=document.createElement('i'),value=document.createElement('b'),x=v[col];
-    const w=50*Math.abs(x??0)/max;
-    stick.style.cssText='width:'+w+'%;margin-left:'+(x<0?50-w:50)+'%;background:'+(x<0?'#f68e84':'#52cdb6');
-    bar.style.background='linear-gradient(90deg,transparent 49%,#587090 49% 51%,transparent 51%)';
-    bar.append(stick);value.textContent=x===null?'N/A':fmt(x/100);
-    if(col===1)value.title='± '+fmt(v[5]/100)+' mln. USD';
-    line.append(String(v[0]),bar,value);box.append(line);
+   head.textContent=title+' · '+labels[k]+' · mln. USD';box.append(head);
+   const all=full?full[idx]:r[idx+9].map(v=>[v[0],v[oldCol],oldCol===1?v[5]:null]);
+   const display=full?all.slice().sort((a,b)=>Math.abs(b[1]??0)-Math.abs(a[1]??0)).slice(0,10):all;
+   const max=Math.max(1,...all.map(v=>Math.abs(v[1]??0)));
+   function line(v){
+    const row=document.createElement('div'),bar=document.createElement('span'),stick=document.createElement('i'),value=document.createElement('b'),x=v[1];
+    const w=50*Math.abs(x??0)/max;stick.style.cssText='width:'+w+'%;margin-left:'+(x<0?50-w:50)+'%;background:'+(x<0?'#f68e84':'#52cdb6');
+    bar.style.background='linear-gradient(90deg,transparent 49%,#587090 49% 51%,transparent 51%)';bar.append(stick);value.textContent=x===null?'N/A':fmt(x/100);
+    if(v[2]!==null)value.title='± '+fmt(v[2]/100)+' mln. USD';
+    row.append(String(v[0]),bar,value);return row;
    }
-   const foot=document.createElement('small');foot.textContent='Iki 5 didžiausių pagal |GEX| · modelio centrai';box.append(foot);
+   for(const v of display)box.append(line(v));
+   const foot=document.createElement('small');foot.textContent=full?display.length+' / '+all.length+' lygių · modelio centrai, ± intervalas': 'Iki 5 didžiausių pagal |GEX| · modelio centrai';box.append(foot);
+   if(full&&all.length>display.length){const more=document.createElement('details'),label=document.createElement('summary'),list=document.createElement('div');label.textContent='Visi '+all.length+' lygiai';list.style.cssText='max-height:300px;overflow:auto';for(const v of all)list.append(line(v));more.append(label,list);box.append(more);}
    area.append(box);
   }
  }
