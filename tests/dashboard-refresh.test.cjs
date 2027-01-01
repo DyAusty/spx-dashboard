@@ -1665,8 +1665,10 @@ test('DVS024c exact externally staged private ES report local VM only',{skip:!pr
 test('DVS024d exact externally staged private hourly GEX report VM only',{skip:!process.env.RP05_GEX_PRIVATE_REPORT},async()=>{
  const {raw}=require('./rp04-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.RP05_GEX_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
  assert.equal(await x.rpLoad(f.file,f.digest),true);
- assert.match(n['#rp04-status'].textContent,/SPX GEX lygiai.*1 atitinkančių sesijų/);
- for(const m of Object.values(p.summary))for(const k of ['matched_anchor_correct','matched_control_equivalent_correct'])assert.ok(n['#rp04-rows'].innerHTML.includes(m[k]+'/'+m.same_hour_matched_levels));
+ const all=p.summary.all_center_or_supported;
+ assert.ok(n['#rp04-status'].textContent.includes(all.matched_distinct_sessions+' atitinkančių sesijų'));
+ for(const day of all.per_session)assert.ok(n['#rp04-compare'].innerHTML.includes(day.target+' · '+day.matched+'/'+day.registered));
+ for(const m of Object.values(p.summary))for(const k of ['matched_anchor_correct','matched_control_equivalent_correct'])assert.ok(n['#rp04-rows'].innerHTML.includes(m.same_hour_matched_levels?m[k]+'/'+m.same_hour_matched_levels:'N/A'));
  x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
 });
 
@@ -1718,4 +1720,19 @@ test('DVS024e three SPY horizon local controls, exact labels, disjoint sample, b
  const missing=raw(z);assert.equal(await x.rpLoad(missing.file,missing.digest),true);assert.match(n['#rp04-rows'].innerHTML,/N\/A/);
  const gex=require('./rp05-gex-local-fixture.cjs').raw(require('./rp05-gex-local-fixture.cjs').fixture());assert.equal(await x.rpLoad(gex.file,gex.digest),true);assert.equal(n['#rp04-spy-controls'].hidden,true);
  let release;const delayed={size:f.file.size,arrayBuffer:()=>new Promise(r=>release=r)},pending=x.rpLoad(delayed,f.digest);x.rpClear();release(await f.file.arrayBuffer());assert.equal(await pending,false);assert.equal(n['#rp04-spy-controls'].hidden,true);
+});
+
+test('DVS024d bounded multi-session GEX import checks scores and clears stale detail',async()=>{
+ const {fixture,raw}=require('./rp05-gex-local-fixture.cjs'),x=setup(),p=fixture(),n=x.nodes;
+ const large=()=>raw(JSON.stringify(p)+' '.repeat(400000));
+ const f=large();
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-notes'].textContent,/vienodai sveriant sesijas \+50,00 p/);
+ assert.match(n['#rp04-compare'].innerHTML,/N\/A/);
+ const tooLarge=raw(JSON.stringify(p)+' '.repeat(786433));
+ assert.equal(await x.rpLoad(tooLarge.file,tooLarge.digest),false);
+ assert.equal(n['#rp04-compare'].innerHTML,'');
+ p.summary.all_center_or_supported.per_session[0].matched++;
+ const changed=large();
+ assert.equal(await x.rpLoad(changed.file,changed.digest),false);
 });
