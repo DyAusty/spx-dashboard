@@ -1736,3 +1736,18 @@ test('DVS024d bounded multi-session GEX import checks scores and clears stale de
  const changed=large();
  assert.equal(await x.rpLoad(changed.file,changed.digest),false);
 });
+
+test('DVS024f exact private SPY option mark report local VM only',{skip:!process.env.SPY_OPTION_MARK_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp04-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.SPY_OPTION_MARK_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(await x.rpLoad(f.file,f.digest),true);const m=p.summary.next_session,money=v=>v===null?'N/A':(v<0?'−':v>0?'+':'')+Math.abs(v).toFixed(0)+' $';assert.ok(n['#rp04-status'].textContent.includes(m.marks+'/'+m.attempted+' kainų poros'));assert.match(n['#rp04-status'].textContent,/NO TRADE/);assert.ok(n['#rp04-rows'].innerHTML.includes(m.gross_positive+'/'+m.marks));assert.ok(n['#rp04-rows'].innerHTML.includes(money(m.conditional_100x_gross_sum_usd)));assert.ok(n['#rp04-rows'].innerHTML.includes(money(m.conditional_100x_spread_sum_usd)));for(const r of p.rows)if(r.candidate)assert.ok(!n['#rp04-rows'].innerHTML.includes(r.candidate.contract));
+ for(const h of ['2_4w','4_8w']){const q=p.summary[h];n['#rp04-spy-'+h].click();assert.ok(n['#rp04-status'].textContent.includes(q.marks+'/'+q.attempted));if(!q.marks){assert.match(n['#rp04-rows'].innerHTML,/N\/A/);assert.ok(n['#rp04-rows'].innerHTML.includes(q.candidates+' kandidatų'));}}
+ x.rpClear();assert.equal(n['#rp04-spy-controls'].hidden,true);
+});
+test('DVS024f option mark mode rejects false profits, changed identity and summary; three horizon controls local',async()=>{
+ const {fixture,raw}=require('./spy-option-mark-local-fixture.cjs'),x=setup(),p=fixture(),f=raw(p),n=x.nodes,global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);assert.match(n['#rp04-status'].textContent,/1\/4 kainų poros.*NO TRADE/);assert.match(n['#rp04-rows'].innerHTML,/\+100 \$/);assert.match(n['#rp04-rows'].innerHTML,/\+80 \$/);assert.equal(n['#rp04-source'].value,'SPY_UW_marks');assert.equal(n['#rp04-spy-open'].hidden,true);
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-rows'].innerHTML,/N\/A/);assert.match(n['#rp04-rows'].innerHTML,/3 kandidatų/);n['#rp04-spy-4_8w'].click();assert.equal(n['#rp04-spy-4_8w']['aria-pressed'],'true');assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const edit of [z=>z.actual_fees_verified=true,z=>z.rows[3].candidate.contract='SPX260630C00100000',z=>z.rows[3].entry_mark.execution_at='2026-03-23T20:00:00+00:00',z=>z.rows[3].entry_mark.quote_freshness_verified=true,z=>z.rows[3].gross_mark_points=3,z=>z.rows[3].actual_net_option_profit_usd=100,z=>z.rows[3].executable=true,z=>z.summary.next_session.conditional_100x_spread_sum_usd=90,z=>z.fixed_roster[0].root='SPX',z=>z.rows[4].exit_date='2026-03-25',z=>z.rows[0].candidate={x:1},z=>z.rows[4].signal_spot=999,z=>z.summary['2_4w'].marks=1]){const z=fixture();edit(z);const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),false);assert.equal(n['#rp04-spy-controls'].hidden,true);}
+ const large=raw(JSON.stringify(p)+' '.repeat(262145));assert.equal(await x.rpLoad(large.file,large.digest),false);
+ assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');assert.equal(n['#rp04-spy-controls'].hidden,true);
+});
