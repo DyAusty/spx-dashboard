@@ -3272,7 +3272,9 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  function clearDaily(){for(const id of ['meta','span','note'])q(id).textContent='';for(const id of ['values','levels','plot'])q(id).replaceChildren();q('plot').removeAttribute('aria-label');}
  function visible(){
   const reconstructed=publicBases.some(x=>x.date===date.value)||legacyDay(date.value);
-  panel.hidden=activeDashboardTab!=='history'&&(!['flow','greeks'].includes(activeDashboardTab)||reconstructed||(!index.has(date.value)&&!wanted));
+  // When the forward view is available, the optional explicitly selected daily series belongs after its primary chart.
+  document.querySelector(activeDashboardTab==='history'||!reconstructed?'#panel-simple':'#panel-history').before(panel);
+  panel.hidden=activeDashboardTab!=='history'&&(!['flow','greeks'].includes(activeDashboardTab)||(reconstructed&&!wanted)||(!index.has(date.value)&&!wanted));
  }
  panel.addEventListener('tabview',visible);
  function show(day){
