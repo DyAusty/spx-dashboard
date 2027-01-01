@@ -76,6 +76,13 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.ok(await page.locator('#simple-action').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Simple action below fold');
    await waitText(page,'#simple-time','Nėra patvirtinto laiko');await waitText(page,'#simple-next','Patikrinti SPY');
    assert.doesNotMatch(await page.locator('#panel-simple').textContent(),/BUY CALL|BUY PUT|\d+\s*%/);await fit(page);
+   assert.equal(await page.locator('#simple-groups').isVisible(),false);
+   await page.locator('#risk-lab summary').click();
+   await page.fill('#risk-budget','500');await page.fill('#risk-price','2,49');await page.fill('#risk-fee','1');
+   await waitText(page,'#risk-estimate','2 kontr. · vienam 250.00 USD · iš viso 500.00 USD');
+   await page.fill('#risk-budget','249.99');await waitText(page,'#risk-estimate','0 kontr.');
+   await page.fill('#risk-price','-1');await waitText(page,'#risk-estimate','Įrašyk');
+   await page.locator('#risk-lab summary').click();
    assert.equal(await page.locator('#simple-groups .simple-group').count(),5);
    assert.equal(await page.locator('#simple-groups .simple-count').allTextContents().then(xs=>xs.filter(x=>x==='N/A · 0 rodomų').length),5);
    await page.evaluate(f=>renderSimpleGroups(f),simpleSynthetic);
@@ -225,7 +232,14 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#chart-mode-gex').click();
    await page.locator('#base-date').selectOption('2026-11-24');await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#gex-calendar-status','N/A');await page.locator('#chart-mode-session').click();assert.equal(await page.locator('#gex-calendar-view').isVisible(),false);
    // Trade finder windows are independent of global target and all existing tabs.
-   await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-base','2026-11-24 17:00 NY');await waitText(page,'#trade-coverage','2026-11-25 16:15 NY');await waitText(page,'#trade-net','NET +38.1m');await waitText(page,'#trade-range','direction unresolved');
+   await page.locator('#tab-tradefinder').click();
+   await waitText(page,'#trade-coverage','computed endpoint');
+   assert.equal(await page.locator('#trade-next').isVisible(),false);
+   assert.equal(await page.locator('#trade-all').getAttribute('aria-pressed'),'true');
+   assert.ok(await page.locator('#trade-endpoint option').count()>10);
+   assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');
+   await page.locator('#trade-archive > summary').click();await page.locator('#trade-next').click();
+   await waitText(page,'#trade-base','2026-11-24 17:00 NY');await waitText(page,'#trade-coverage','2026-11-25 16:15 NY');await waitText(page,'#trade-net','NET +38.1m');await waitText(page,'#trade-range','direction unresolved');
    assert.equal(await page.locator('#tab-tradefinder').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#panel-flow').isVisible(),false);assert.equal(await page.locator('#trade-graph').isVisible(),true);assert.equal(await page.locator('#trade-action').textContent(),'NO TRADE · Direction unresolved');await waitText(page,'#trade-check','executable option liquidity');assert.equal(await page.locator('#trade-endpoint-wrap').isVisible(),false);await fit(page);
    assert.ok(await page.locator('#trade-action').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Trade finder action below first screen');
    await page.locator('#trade-swing24').focus();await page.keyboard.press('Enter');await waitText(page,'#trade-net','NET +51.38m');await waitText(page,'#trade-coverage','10 computed endpoints · 2026-12-07 16:15 → 2026-12-08 16:15 NY · strike path');assert.equal(await page.locator('#trade-graph').isVisible(),true);assert.equal(await page.locator('#trade-endpoint-wrap').isVisible(),true);assert.equal(await page.locator('#trade-endpoint option').count(),10);assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');await fit(page);
@@ -276,6 +290,9 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#tab-history').click();
    const strategyTables=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
    await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');
+   assert.equal(await page.locator('#strategy-archive').getAttribute('open'),null);
+   await waitText(page,'#strategy-families','Krypties tęsinys');
+   await page.locator('#strategy-archive > summary').click();
    assert.equal(await page.locator('#strategy-auto .strategy-row').count(),strategyTables.cohorts.length);
    assert.equal(await page.locator('#strategy-auto .strategy-cell').count(),strategyTables.cohorts.length*3);
    await waitText(page,'#strategy-auto-rows','Kainos atmetimas');await waitText(page,'#strategy-auto-rows','Straddle');
@@ -416,7 +433,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#base-prev').click();await waitText(page,'#base-status','No reconstructed dates in this aggregate');assert.equal(await page.locator('#target-center').textContent(),'N/A');await fit(page);
    await page.unroute('**/data/forward-bases.json');await page.reload();await waitText(page,'#base-status','reconstructed dates');
    await page.route('**/data/forward-detail.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.reload();await waitText(page,'#base-status','reconstructed dates');await page.locator('#chart-mode-live').click();await waitText(page,'#quantity-source','Quantity N/A');assert.equal(await page.locator('#quantity-chart .quantity-row').count(),0);await waitText(page,'#target-center','NET');await page.locator('#chart-mode-expiry').click();assert.ok(await page.locator('#expiry-chart rect').count()>0);await fit(page);await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-coverage','Detail unavailable');assert.equal(await page.locator('#trade-net').textContent(),'');assert.equal(await page.locator('#trade-graph').isVisible(),false);await fit(page);
-   await page.unroute('**/data/forward-detail.json');await page.reload();await waitText(page,'#base-status','reconstructed dates');await page.locator('#chart-mode-live').click();await waitText(page,'#quantity-source','option contracts');assert.ok(await page.locator('#quantity-chart .quantity-row').count()>0);await fit(page);await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-coverage','Next session');assert.equal(await page.locator('#trade-graph').isVisible(),true);await fit(page);
+   await page.unroute('**/data/forward-detail.json');await page.reload();await waitText(page,'#base-status','reconstructed dates');await page.locator('#chart-mode-live').click();await waitText(page,'#quantity-source','option contracts');assert.ok(await page.locator('#quantity-chart .quantity-row').count()>0);await fit(page);await page.locator('#tab-tradefinder').click();await waitText(page,'#trade-coverage','computed endpoint');await page.locator('#trade-graph').waitFor({state:'visible'});assert.equal(await page.locator('#trade-graph').isVisible(),true);await fit(page);
 
    await page.route('**/data/flows.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.route('**/data/forward-bases.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.reload();await waitText(page,'#base-status','Forward data unavailable');await waitText(page,'#status','HTTP 503');assert.equal(await page.locator('#expiry-chart rect').count(),0);await page.locator('#base-prev').click();await waitText(page,'#base-status','Forward data unavailable');assert.equal(await page.locator('#target-center').textContent(),'N/A');await fit(page);assert.deepEqual(errors,[]);
   }finally{await context.close();}
