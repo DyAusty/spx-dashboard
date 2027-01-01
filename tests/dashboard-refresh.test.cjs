@@ -1811,3 +1811,6 @@ test('DVS024i three horizon rejection marks on one view, exact events, context, 
 
 // DVS025a: verify the separate automatic daily-feed script as well.
 require("./dashboard-daily-selection.test.cjs");
+
+// Automated aggregate strategy report UI.
+require("./dashboard-strategy-summary.test.cjs");
