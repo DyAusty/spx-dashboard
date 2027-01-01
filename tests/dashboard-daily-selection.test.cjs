@@ -26,10 +26,10 @@ class Node{
  before(){}
 }
 function setup(payload=source()){
- const ids='box state series metric info content meta values plot span levels note coverage coverage-list'.split(' ');
+ const ids='box state series metric expiry info content meta values plot span levels note coverage coverage-list'.split(' ');
  const nodes=Object.fromEntries(ids.map(k=>[k,new Node(k)]));
  const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick;
- const context={baseEl:date,publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
+ const target=new Node('target');const context={baseEl:date,targetEl:target,targetChosen:false,renderTarget(){},publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
   document:{getElementById:id=>nodes[id.slice(6)],querySelector:()=>new Node('panel'),createElement:()=>new Node('created'),body:{classList:{toggle(){}}},addEventListener(){},hidden:false},
   Option:function(s,v){this.value=v??s;this.textContent=s;},
   initBase(){this.dailyFeed.show(date.value)},renderBase(){this.dailyFeed.show(date.value)},
@@ -67,3 +67,6 @@ test('DVS025a append/recheck/failure preserves choice, prefix and last good cove
  await x.refresh(appended,true);assert.match(n.state.textContent,/Paskutinė patikra/);assert.equal(n.info.textContent,info);
  await x.refresh(appended);assert.match(n.state.textContent,/ne rinkos data/);
 });
+
+
+test('Full expiry dates v3 select exact as-of and instrument; prior roster cannot be altered',async()=>{const p=source();p.version=3;p.expiry_days=Object.fromEntries(Object.entries(p.series).map(([k,rs])=>[k,rs.map(r=>[r[0],[3,15,45]])]));const x=setup(p);await x.settle();x.select('SPX24');const n=x.nodes;assert.equal(n.expiry.children.length,4);assert.deepEqual(n.expiry.children.map(o=>o.value),['','2024-02-05','2024-02-17','2024-03-18']);n.expiry.value='2024-03-18';n.expiry.onchange();assert.equal(x.context.targetEl.value,'2024-03-18');assert.equal(x.context.targetChosen,true);x.select('SPY_flow');assert.equal(n.expiry.hidden,true);assert.equal(n.expiry.children.length,1);const changed=structuredClone(p);changed.expiry_days.SPX24[0][1]=[15,45];await x.refresh(changed);assert.match(n.state.textContent,/paskutinė gauta suvestinė/);x.select('SPX24');assert.equal(n.expiry.children.length,4);});
