@@ -1771,3 +1771,22 @@ test('DVS024g local context strict bounds, subgroup partitions, older schema cap
  assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
 });
 
+
+test('DVS024h actual private 43-session same-contract 15-minute observation report VM only',{skip:!process.env.SPY_OPTION_WINDOW_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp04-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.SPY_OPTION_WINDOW_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(f.digest,'73a46bd04fd097bf700e1727acfa36134760170931dfcf6b3ec65be5202d8920');assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,/32 → 40\/43 kainų poros.*NO TRADE/);assert.match(n['#rp04-rows'].innerHTML,/−4843 \$/);assert.match(n['#rp04-rows'].innerHTML,/−2204 \$/);assert.match(n['#rp04-rows'].innerHTML,/Tie patys 32/);assert.match(n['#rp04-compare'].innerHTML,/−2217 \$/);
+ for(const r of p.rows)if(r.candidate)assert.ok(!n['#rp04-rows'].innerHTML.includes(r.candidate.contract));
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-status'].textContent,/6 → 21\/43/);assert.match(n['#rp04-rows'].innerHTML,/−13091 \$/);n['#rp04-spy-4_8w'].click();assert.match(n['#rp04-status'].textContent,/2 → 9\/43/);assert.match(n['#rp04-rows'].innerHTML,/−10677 \$/);
+ x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');assert.equal(n['#rp04-spy-controls'].hidden,true);
+});
+test('DVS024h local mark window exact pair recovery, ages, strict invariant, groups and size guards',async()=>{
+ const {fixture,raw}=require('./spy-option-window-local-fixture.cjs'),x=setup(),p=fixture(),f=raw(p),n=x.nodes,global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);assert.match(n['#rp04-status'].textContent,/1 → 2\/5 kainų poros.*NO TRADE/);assert.match(n['#rp04-rows'].innerHTML,/\+80 \$/);assert.match(n['#rp04-rows'].innerHTML,/−40 \$/);assert.match(n['#rp04-rows'].innerHTML,/Tie patys 1/);assert.match(n['#rp04-compare'].innerHTML,/−120 \$/);
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-rows'].innerHTML,/N\/A/);n['#rp04-spy-4_8w'].click();assert.equal(n['#rp04-spy-4_8w']['aria-pressed'],'true');assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const edit of [z=>z.mark_sensitivity.window_minutes=16,z=>z.rows[6].mark_window_15m.entry_seconds_before_cash_close=900,z=>z.rows[6].mark_window_15m.entry_mark.execution_at='2026-06-12T19:44:00+00:00',z=>z.rows[6].mark_window_15m.exit_mark.quote_freshness_verified=true,z=>z.rows[6].mark_window_15m.actual_net_option_profit_usd=10,z=>z.rows[6].mark_window_15m.gross_mark_points=2,z=>z.rows[6].mark_window_15m.status='missing_final_15min_print',z=>z.rows[3].mark_window_15m.entry_mark.price=9,z=>z.rows[3].mark_window_15m.entry_mark=null,z=>z.rows[3].mark_window_15m.executable=true,z=>z.mark_window_comparison.next_session.recovered_only.marks=4,z=>z.mark_window_comparison.next_session.wide_15m.status_counts.descriptive_mark_only=0,z=>z.context_comparisons_15m.next_session.flow_center_agreement.agrees.marks=999,z=>z.rows[3].spy_flow.supported_sign='positive',z=>z.rows[3].mark_window_15m.extra='x']){let z=fixture();edit(z);let g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),false,String(edit));assert.equal(n['#rp04-spy-controls'].hidden,true);}
+ const fits=raw(JSON.stringify(p)+' '.repeat(280000));assert.equal(await x.rpLoad(fits.file,fits.digest),true);
+ const large=raw(JSON.stringify(p)+' '.repeat(524288));assert.equal(await x.rpLoad(large.file,large.digest),false);
+ assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
+});
+
