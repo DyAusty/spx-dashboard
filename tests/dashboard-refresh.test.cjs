@@ -31,6 +31,7 @@ function setup(publicData,volData,detailData,strikeFetch,gexFetch,grossFetch,fli
     nextSessionStatus(total,count){return context.nextSessionStatus(total,count)},
     tradeKnownGross(total){return context.tradeKnownGross(total)},
     drawTradeInterval(row,path){return context.drawTradeInterval(row,path)},
+    validateLatestModel(p){return context.validateLatestModel(p)},
     validateStrikeIndex(p){return context.validateStrikeIndex(p)},
     groupedStrikeExposure(p,expiry,mode){return Array.from(context.groupedStrikeExposure(p,expiry,mode))},
     heatmapCells(p){return context.heatmapCells(p)},
@@ -1824,3 +1825,6 @@ test('Greeks consolidates analysis modes and preserves date selection; order res
 
 
 test('Startup selects newest available date and manual base survives source reinitialization',async()=>{const p=JSON.parse(fs.readFileSync(path.join(root,'data/forward-bases.json'),'utf8'));const x=setup(p);await x.ok(data);const n=x.nodes;const available=n['#base-date'].options.map(o=>o.value).sort();assert.equal(n['#base-date'].value,available.at(-1));x.setDailyDates(['2099-12-30']);assert.equal(n['#base-date'].value,'2099-12-30');n['#base-prev'].click();const chosen=n['#base-date'].value;assert.notEqual(chosen,'2099-12-30');x.setDailyDates(['2099-12-30','2099-12-31']);assert.equal(n['#base-date'].value,chosen);assert.doesNotMatch(html,/<input\b[^>]*type="file"|<textarea\b/);assert.match(html,/<div id="daily-tools">[\s\S]*?id="daily-series"/);});
+
+
+test('Actual newest checkpoint aggregate validates without mixing legacy generation',async()=>{const p=path.join(root,'data/model-latest.json');if(!fs.existsSync(p))return;const m=JSON.parse(fs.readFileSync(p,'utf8'));const x=setup();await x.ok(data);assert.ok(x.validateLatestModel(m));assert.equal(m.root,'SPX');assert.ok(m.expiry_dates.length>=m.endpoints.length);const changed=structuredClone(m);changed.source_sha256='private';assert.equal(x.validateLatestModel(changed),null);});

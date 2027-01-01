@@ -29,7 +29,7 @@ function setup(payload=source()){
  const ids='box state series metric expiry info content meta values plot span levels note coverage coverage-list'.split(' ');
  const nodes=Object.fromEntries(ids.map(k=>[k,new Node(k)]));
  const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick;
- const target=new Node('target');const context={baseEl:date,targetEl:target,targetChosen:false,renderTarget(){},publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
+ const target=new Node('target');const context={baseEl:date,targetEl:target,targetChosen:false,renderTarget(){},availableBase(){},publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
   document:{getElementById:id=>nodes[id.slice(6)],querySelector:()=>new Node('panel'),createElement:()=>new Node('created'),body:{classList:{toggle(){}}},addEventListener(){},hidden:false},
   Option:function(s,v){this.value=v??s;this.textContent=s;},
   initBase(){this.dailyFeed.show(date.value)},renderBase(){this.dailyFeed.show(date.value)},
