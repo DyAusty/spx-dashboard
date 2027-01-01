@@ -2799,7 +2799,7 @@ function rpSRender(p){
  rp('compare').innerHTML='<details class="detail-group"><summary>Imtis ir trūkumai</summary><div class="bench-values">'+Object.entries(miss).map(([k,label])=>'<span>'+label+': '+(m.status_counts[k]||0)+'</span>').join('')+'</div><p class="compact-source">Iš anksto atrinkti nepersidengiantys langai: '+d.observed+'/'+d.attempted+'; tai ne statistinio nepriklausomumo įrodymas.</p>'+names.map(([k,label])=>'<div class="bench-line"><small>'+label+'</small><b>'+ratio(d[k],d.observed)+'</b></div>').join('')+'</details>';
  rp('notes').textContent=(m.observed?'Krypties tęsinys '+(m.momentum_correct>m.always_up_correct?'pralenkė paprasto kilimo etaloną.':m.momentum_correct<m.always_up_correct?'nepralenkė paprasto kilimo etalono.':'sutapo tiek pat kartų kaip paprastas kilimo etalonas.'):'N/A · nėra stebėtų langų.')+' GEX ir opcionų pelnas čia netestuoti.';
 }
-function rpSSelect(window){if([rpSKind,rpMKind].includes(rpReport?.kind)&&['next','2_4w','4_8w'].includes(window)){rpSWindow=window;rpReport.kind===rpMKind?rpMRender(rpReport):rpSRender(rpReport);}}
+function rpSSelect(window){if([rpSKind,rpMKind,rpMXKind].includes(rpReport?.kind)&&['next','2_4w','4_8w'].includes(window)){rpSWindow=window;rpReport.kind===rpMKind?rpMRender(rpReport):rpReport.kind===rpMXKind?rpMXRender(rpReport):rpSRender(rpReport);}}
 const rpMKind='SPY source-local option marks; descriptive only',rpMH=['next_session','2_4w','4_8w'];
 const rpMRoot='actual_fees_verified actual_quote_clock_verified fixed_roster historical_first_available_at_verified kind plan_sha256 rows schema_version source_model_id summary'.split(' ');
 const rpMRoster='as_of date root source_contracts source_sha256'.split(' ');
@@ -2846,6 +2846,69 @@ function rpMRender(p){
 }
 
 
+
+// DVS024g: only the verified browser-local extension schema, not a live or executable decision.
+const rpMXKind='SPY source-local option marks; descriptive distinct cohort with prespecified contexts';
+const rpMXRoot=[...rpMRoot,'context_comparisons','fixed_spxw_gex_rows','scope','standard_spx_context'];
+const rpMXRow=[...rpMRowKeys,'flow_center_agreement','flow_supported_agreement','gex_center_regime','gex_supported_regime','spxw_gex','spy_flow'];
+const rpMXFlow='center_premium_points center_sign excluded_contracts supported_sign unknown_premium_points unpriced_or_incomplete'.split(' ');
+const rpMXGex='center_sign center_usd model_id source_sha256 supported_sign unknown_radius_usd'.split(' ');
+const rpMXPin='as_of date generation_start gex_center_usd gex_full_supplied gex_unknown_radius_usd historical_first_available_at_verified model_id root source_cash_cutoff source_sha256'.split(' ');
+const rpMXLevels={flow_supported_agreement:['agrees','opposes','unknown'],flow_center_agreement:['agrees','opposes','unknown'],gex_supported_regime:['positive','negative','uncertain'],gex_center_regime:['positive','negative','zero','uncertain']};
+const rpMXFinite=v=>typeof v==='number'&&Number.isFinite(v);
+const rpMXNum=s=>typeof s==='string'&&/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s)&&Number.isFinite(Number(s));
+const rpMXSign=x=>x>0?'positive':x<0?'negative':'zero';
+const rpMXAgreement=(d,s)=>!['C','P'].includes(d)||!['positive','negative'].includes(s)?'unknown':(d==='C')===(s==='positive')?'agrees':'opposes';
+const rpMXPick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
+function rpMXEqual(a,b,keys){return a===null?b===null:b!==null&&fpKeys(a,keys)&&fpKeys(b,keys)&&keys.every(k=>a[k]===b[k]);}
+function rpMXStats(rs){
+ const s=rpMSummary(rs);delete s.status_counts;
+ return {...s,conditional_100x_mean_gross_usd:s.marks?s.conditional_100x_gross_sum_usd/s.marks:null,conditional_100x_mean_spread_usd:s.spread_marks?s.conditional_100x_spread_sum_usd/s.spread_marks:null};
+}
+function rpMXDisjoint(rs){const keep=[];let end='';for(const r of rs)if(r.candidate!==null&&r.signal_date>end){keep.push(r);end=r.exit_date;}return keep;}
+function rpMXStrictStats(a,b){if(!rpGSummaryEqual(a,b))return false;if(Object.hasOwn(a,'attempted'))return ['attempted','candidates','marks','spread_marks','gross_positive','spread_positive','executable_trades'].every(k=>Number.isSafeInteger(b[k])&&a[k]===b[k]);return Object.keys(a).every(k=>rpMXStrictStats(a[k],b[k]));}
+function rpMXContextSummary(rs){
+ return {all:rpMXStats(rs),disjoint_planned:rpMXStats(rpMXDisjoint(rs)),...Object.fromEntries(Object.entries(rpMXLevels).map(([field,levels])=>[field,Object.fromEntries(levels.map(v=>[v,rpMXStats(rs.filter(r=>r[field]===v))]))]))};
+}
+function validateRPMX(p){
+ if(!fpKeys(p,rpMXRoot)||p.kind!==rpMXKind||p.scope!=='retrospective research, no actual execution/net profits/causal verification, no tuning, independent in dates only; overlapping swings not independent'||p.standard_spx_context!=='unavailable for frozen dates'||!Array.isArray(p.rows)||!Array.isArray(p.fixed_spxw_gex_rows)||!p.rows.every(r=>fpKeys(r,rpMXRow))||!fpKeys(p.context_comparisons,rpMH))return null;
+ const bare={...rpMXPick(p,rpMRoot),kind:rpMKind,rows:p.rows.map(r=>rpMXPick(r,rpMRowKeys))};
+ if(!validateRPM(bare))return null;
+ if(p.fixed_roster.some(r=>r.date<='2026-04-01'))return null;
+ const roster=new Map(p.fixed_roster.map(r=>[r.date,r])),pins=new Map(),history=new Map();
+ let last='',model=null,generation=null;
+ for(const v of p.fixed_spxw_gex_rows){
+  if(!fpKeys(v,rpMXPin)||!roster.has(v.date)||v.date<=last||v.root!=='SPXW'||!validCalendarDate(v.generation_start)||v.generation_start>v.date||!swHash(v.model_id)||typeof v.source_sha256!=='string'||!/^sha256:[a-f0-9]{64}$/.test(v.source_sha256)||v.historical_first_available_at_verified!=='False'||!['True','False'].includes(v.gex_full_supplied)||!rpMXNum(v.gex_center_usd)||!rpMXNum(v.gex_unknown_radius_usd)||Number(v.gex_unknown_radius_usd)<0||!rpESClock(v.as_of)||nyStamp(v.as_of)!==v.date+' 17:00'||!rpESClock(v.source_cash_cutoff)||Date.parse(v.source_cash_cutoff)!==Date.parse(roster.get(v.date).as_of)||model!==null&&v.model_id!==model||generation!==null&&v.generation_start!==generation)return null;
+  model=v.model_id;generation=v.generation_start;last=v.date;pins.set(v.date,v);
+ }
+ for(const r of p.rows){
+  const f=r.spy_flow,g=r.spxw_gex,pin=pins.get(r.signal_date);
+  if(!fpKeys(f,rpMXFlow)||!rpMXFinite(f.center_premium_points)||!rpMXFinite(f.unknown_premium_points)||f.unknown_premium_points<0||!Number.isSafeInteger(f.excluded_contracts)||f.excluded_contracts<0||f.excluded_contracts>roster.get(r.signal_date).source_contracts||typeof f.unpriced_or_incomplete!=='boolean'||f.excluded_contracts>0&&!f.unpriced_or_incomplete||f.center_sign!==rpMXSign(f.center_premium_points))return null;
+  const supported=f.unpriced_or_incomplete||Math.abs(f.center_premium_points)<=f.unknown_premium_points?'uncertain':f.center_sign;
+  if(f.supported_sign!==supported||r.flow_center_agreement!==rpMXAgreement(r.direction,f.center_sign)||r.flow_supported_agreement!==rpMXAgreement(r.direction,supported))return null;
+  if(pin){
+   if(!fpKeys(g,rpMXGex)||!rpMXFinite(g.center_usd)||!rpMXFinite(g.unknown_radius_usd)||g.center_usd!==Number(pin.gex_center_usd)||g.unknown_radius_usd!==Number(pin.gex_unknown_radius_usd)||g.center_sign!==rpMXSign(g.center_usd)||g.model_id!==pin.model_id||g.source_sha256!==pin.source_sha256)return null;
+   const sign=pin.gex_full_supplied==='True'&&Math.abs(g.center_usd)>g.unknown_radius_usd?g.center_sign:'uncertain';
+   if(g.supported_sign!==sign||r.gex_supported_regime!==sign||r.gex_center_regime!==g.center_sign)return null;
+  }else if(g!==null||r.gex_supported_regime!=='uncertain'||r.gex_center_regime!=='uncertain')return null;
+  const seen=history.get(r.signal_date);if(seen&&(!rpMXEqual(seen.f,f,rpMXFlow)||!rpMXEqual(seen.g,g,rpMXGex)))return null;history.set(r.signal_date,{f,g});
+ }
+ return rpMH.every(h=>rpMXStrictStats(rpMXContextSummary(p.rows.filter(r=>r.horizon===h)),p.context_comparisons[h])&&rpMXStrictStats(rpMSummary(p.rows.filter(r=>r.horizon===h)),p.summary[h]))?p:null;
+}
+function rpMXRender(p){
+ rpMRender(p);
+ const h=rpSWindow==='next'?'next_session':rpSWindow,s=p.context_comparisons[h],m=p.summary[h],rs=p.rows.filter(r=>r.horizon===h),d=s.disjoint_planned;
+ const money=x=>x===null?'N/A':(x<0?'−':x>0?'+':'')+Math.abs(x).toFixed(0)+' $';
+ const flow=[s.flow_center_agreement.agrees,s.flow_center_agreement.opposes],v=flow.map(x=>x.conditional_100x_spread_sum_usd),mx=Math.max(1,...v.filter(x=>x!==null).map(Math.abs));
+ const fs=rs.filter(r=>r.spy_flow.supported_sign!=='uncertain').length,gs=rs.filter(r=>r.spxw_gex&&r.spxw_gex.supported_sign!=='uncertain').length;
+ const bars=['Flow kryptis sutapo','Flow kryptis nesutapo'].map((label,i)=>{const a=v[i],w=a===null?0:50*Math.abs(a)/mx,l=a!==null&&a<0?50-w:50;return '<div class="bench-row"><div class="bench-line"><b>'+label+'</b><span>'+money(a)+'</span></div><small>'+flow[i].marks+' kainų poros · '+flow[i].spread_marks+' spread · '+flow[i].spread_positive+' teigiamos po rodomo spread</small>'+(a===null?'':'<div class="bench-track" style="position:relative"><i aria-hidden="true" style="position:absolute;left:50%;height:100%;border-left:1px solid #8192a9"></i><span class="selected '+(a<0?'sell':a>0?'buy':'zero')+'" style="position:absolute;left:'+l+'%;width:'+w+'%"></span></div>')+'</div>';}).join('');
+ rp('rows').innerHTML+='<p class="compact-source"><b>Flow centro įvertis · tiriama</b> · prieš komisinius, ne grynasis pelnas.</p>'+bars+'<p class="compact-source">Patvirtintas ženklas: Flow '+(fs?fs+'/'+m.attempted:'N/A · 0/'+m.attempted)+'; GEX '+(gs?gs+'/'+m.attempted:'N/A · 0/'+m.attempted)+'. Neapibrėžtumas gali keisti ženklą; ne prekybos signalas.</p><p class="compact-source">Nesikertantys planuoti laikotarpiai: '+d.marks+'/'+d.attempted+' kainų poros · rodomas spread '+money(d.conditional_100x_spread_sum_usd)+'.</p>';
+ const g=s.gex_center_regime,missing=m.status_counts.missing_final_minute_print||0,unavail=m.status_counts.planned_source_date_unavailable||0;
+ rp('compare').innerHTML='<details class="detail-group"><summary>Imtis, trūkumai ir GEX centro režimai</summary><p class="compact-source">'+m.candidates+' kandidatų / '+m.attempted+' bandymų · '+missing+' trūksta paskutinės minutės sandorio · '+unavail+' nėra planuotos datos. Teigiamas GEX centras: '+g.positive.marks+' poros, '+money(g.positive.conditional_100x_spread_sum_usd)+'; neigiamas: '+g.negative.marks+' poros, '+money(g.negative.conditional_100x_spread_sum_usd)+'. GEX nėra krypties signalas. Faktinis grynasis P/L: N/A; įvykdomi sandoriai 0.</p></details>';
+ rp('notes').textContent='Kotiruočių laikai ir komisiniai nepatvirtinti; tik kainų palyginimas. Imtys, ypač ilgesni laikotarpiai, neįrodo pelningumo.';
+}
+
+
 function rpReset(message='N/A · Nėra patikrintos vietinės ataskaitos.'){
  rpReport=null;rpSWindow='next';rpSOpen=false;rp('spy-controls').hidden=true;rp('status').textContent=message;rp('source').disabled=true;rp('source').value=rpSources[0];rp('rows').innerHTML='';rp('compare').innerHTML='';rp('period').textContent='';rp('notes').textContent='';
 }
@@ -2856,6 +2919,7 @@ function rpRender(){
  if(p.kind===rpGKind){rpGRender(p);return;}
  if(p.kind===rpSKind){rpSRender(p);return;}
  if(p.kind===rpMKind){rpMRender(p);return;}
+ if(p.kind===rpMXKind){rpMXRender(p);return;}
  const s=rp('source').value;if(!rpSources.includes(s))return;
  const dates=p.persistence_rows.filter(r=>r.source===s).map(r=>r.date).sort(),fmt=n=>Number(n).toFixed(2);
  rp('status').textContent='Retrospektyva • ne prekybos signalas · NO TRADE · '+p.resolved_endpoints+'/'+p.intended_endpoints+' kainos rezultatų · '+p.distinct_source_date_sessions+' šaltinio ir datos sesijos';
@@ -2880,9 +2944,9 @@ async function loadRP04(file,expected){
   if(epoch!==rpEpoch||replayActive)return false;
   if(digest!==expected||raw.byteLength!==file.size)throw Error('digest');
   const parsed=swStrictParse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
-  if(file.size>262144&&parsed?.kind!==rpSKind&&parsed?.kind!==rpGKind)throw Error('size');
-  const p=parsed?.kind===rp05Kind?validateRP05(parsed):parsed?.kind===rpESKind?validateRPES(parsed):parsed?.kind===rpGKind?validateRPG(parsed):parsed?.kind===rpSKind?validateRPS(parsed):parsed?.kind===rpMKind?validateRPM(parsed):validateRP04(parsed);if(!p)throw Error('schema');
-  rpReport=p;rp('source').disabled=p.kind===rp05Kind||p.kind===rpESKind||p.kind===rpGKind||p.kind===rpSKind||p.kind===rpMKind;rpRender();return true;
+  if(parsed?.kind===rpMXKind?file.size>524288:file.size>262144&&parsed?.kind!==rpSKind&&parsed?.kind!==rpGKind)throw Error('size');
+  const p=parsed?.kind===rp05Kind?validateRP05(parsed):parsed?.kind===rpESKind?validateRPES(parsed):parsed?.kind===rpGKind?validateRPG(parsed):parsed?.kind===rpSKind?validateRPS(parsed):parsed?.kind===rpMKind?validateRPM(parsed):parsed?.kind===rpMXKind?validateRPMX(parsed):validateRP04(parsed);if(!p)throw Error('schema');
+  rpReport=p;rp('source').disabled=p.kind===rp05Kind||p.kind===rpESKind||p.kind===rpGKind||p.kind===rpSKind||p.kind===rpMKind||p.kind===rpMXKind;rpRender();return true;
  }catch{if(epoch===rpEpoch)rpReset('N/A · Netinkama schema arba originali SHA-256.');return false;}
 }
 function rpInvalidate(){++rpEpoch;rpReset();}

@@ -1751,3 +1751,23 @@ test('DVS024f option mark mode rejects false profits, changed identity and summa
  const large=raw(JSON.stringify(p)+' '.repeat(262145));assert.equal(await x.rpLoad(large.file,large.digest),false);
  assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');assert.equal(n['#rp04-spy-controls'].hidden,true);
 });
+
+test('DVS024g actual private 46-session option context report VM only',{skip:!process.env.SPY_OPTION_CONTEXT_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp04-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.SPY_OPTION_CONTEXT_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(f.digest,'29abf5c10cbe3b393d7968d3b60bfdde0df695377325cd2be9a6a12980041a62');assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,/33\/46 kainų poros.*NO TRADE/);assert.match(n['#rp04-rows'].innerHTML,/\+1767 \$/);assert.match(n['#rp04-rows'].innerHTML,/\+2683 \$/);assert.match(n['#rp04-rows'].innerHTML,/−916 \$/);assert.match(n['#rp04-rows'].innerHTML,/Flow N\/A · 0\/46; GEX N\/A · 0\/46/);assert.match(n['#rp04-rows'].innerHTML,/12\/15 kainų poros/);
+ for(const r of p.rows)if(r.candidate)assert.ok(!n['#rp04-rows'].innerHTML.includes(r.candidate.contract));
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-status'].textContent,/2\/46/);assert.match(n['#rp04-compare'].innerHTML,/28 trūksta.*15 nėra/);n['#rp04-spy-4_8w'].click();assert.match(n['#rp04-status'].textContent,/1\/46/);assert.match(n['#rp04-compare'].innerHTML,/14 trūksta.*30 nėra/);assert.match(n['#rp04-rows'].innerHTML,/−1182 \$/);
+ x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');assert.equal(n['#rp04-spy-controls'].hidden,true);
+});
+test('DVS024g local context strict bounds, subgroup partitions, older schema cap, disjoint and horizon controls',async()=>{
+ const {fixture,raw,contextSummary}=require('./spy-option-context-local-fixture.cjs'),x=setup(),p=fixture(),f=raw(p),n=x.nodes,global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);assert.match(n['#rp04-rows'].innerHTML,/Flow kryptis sutapo/);assert.match(n['#rp04-rows'].innerHTML,/\+80 \$/);assert.match(n['#rp04-status'].textContent,/NO TRADE/);assert.equal(n['#rp04-spy-open'].hidden,true);
+ n['#rp04-spy-2_4w'].click();assert.match(n['#rp04-rows'].innerHTML,/N\/A/);n['#rp04-spy-4_8w'].click();assert.equal(n['#rp04-spy-4_8w']['aria-pressed'],'true');assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const edit of [z=>z.rows[3].spy_flow.supported_sign='positive',z=>z.rows[3].spy_flow.unknown_premium_points=-1,z=>z.rows[3].spy_flow.center_premium_points=4,z=>z.rows[3].spy_flow.excluded_contracts=1,z=>z.rows[3].flow_center_agreement='opposes',z=>z.rows[3].spxw_gex.center_usd=9,z=>z.fixed_spxw_gex_rows[1].as_of='2026-04-09T21:00:00+00:00',z=>z.fixed_spxw_gex_rows[3].gex_full_supplied='False',z=>z.rows[3].gex_supported_regime='positive',z=>z.context_comparisons.next_session.flow_center_agreement.agrees.marks=2,z=>z.context_comparisons.next_session.disjoint_planned.attempted=99,z=>z.context_comparisons.next_session.all.marks+=1e-10,z=>z.rows[3].actual_net_option_profit_usd=10,z=>z.rows[3].candidate.contract='SPX260630C00100000',z=>z.fixed_spxw_gex_rows[1].source_sha256='bad',z=>z.fixed_spxw_gex_rows[1].source_cash_cutoff='2026-04-07T17:00:00-04:00',z=>z.rows[3].spy_flow.extra='x']){let z=fixture();edit(z);let g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),false,String(edit));assert.equal(n['#rp04-spy-controls'].hidden,true);}
+ const fits=raw(JSON.stringify(p)+' '.repeat(280000));assert.equal(await x.rpLoad(fits.file,fits.digest),true);
+ const large=raw(JSON.stringify(p)+' '.repeat(524288));assert.equal(await x.rpLoad(large.file,large.digest),false);
+ const old=require('./spy-option-mark-local-fixture.cjs').fixture();const oldLarge=raw(JSON.stringify(old)+' '.repeat(280000));assert.equal(await x.rpLoad(oldLarge.file,oldLarge.digest),false);
+ assert.equal(await x.rpLoad(f.file,'a'.repeat(64)),false);assert.equal(await x.rpLoad(f.file,f.digest),true);x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
+});
+
