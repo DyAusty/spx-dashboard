@@ -6,6 +6,7 @@ const http=require('node:http');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
+async function openAnalysis(page,mode){if(await page.locator('#tab-greeks').getAttribute('aria-pressed')!=='true')await page.locator('#tab-greeks').click();await page.locator('#analysis-mode').selectOption(mode);}
 const index=fs.readFileSync(path.join(root,'index.html'));
 const json=fs.readFileSync(path.join(root,'data/flows.json'));
 const forward=fs.readFileSync(path.join(root,'data/forward-bases.json'));const vol=fs.readFileSync(path.join(root,'data/vol-context.json'));
@@ -128,10 +129,10 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
    await page.locator('#simple-clear').click();await waitText(page,'#simple-action','Nepakanka duomenų');
    await page.locator('#base-date').selectOption(simpleBase);await page.locator('#target-date').fill(simpleTarget);
-   await page.locator('#tab-flow').click();await page.locator('#tab-simple').click();
+   await openAnalysis(page,'flow');await page.locator('#tab-simple').click();
    await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-flow').isVisible(),true);
    await page.locator('#tab-vix').click();await page.locator('#tab-simple').click();await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-vix').isVisible(),true);
-   assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);await page.locator('#tab-flow').click();
+   assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);await openAnalysis(page,'flow');
 
    assert.equal(await page.locator('#expiry-chart rect').count(),actual.at(-1).expiry.buckets.filter(x=>x.modeled_rows>0).length);assert.equal(await page.locator('#expiry-manual').getAttribute('open'),null);
    if(Object.values(dailyTables.series).some(a=>a.some(x=>x[0]===actual.at(-1).date)))assert.equal(await page.locator('#daily-box').isVisible(),false,'daily summary must not push reconstructed forward chart below fold');
@@ -256,16 +257,16 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
       const interval=JSON.parse(fs.readFileSync(path.join(root,record.file)));
       await waitText(page,'#trade-net','NET '+money(interval.total[2])+'m');await waitText(page,'#trade-net','preceding interval only');await waitText(page,'#trade-range','2303/7668 rows');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-28');assert.match(await page.locator('#trade-action').textContent(),/NO TRADE/);await fit(page);
     }
-    await page.locator('#tab-flow').click();await page.locator('#chart-mode-levels').click();await page.locator('#strike-heat').click();await waitText(page,'#strike-source','2026-12-24');assert.ok(await page.locator('#strike-chart .heat-cell').count()>0);await fit(page);
+    await openAnalysis(page,'flow');await page.locator('#chart-mode-levels').click();await page.locator('#strike-heat').click();await waitText(page,'#strike-source','2026-12-24');assert.ok(await page.locator('#strike-chart .heat-cell').count()>0);await fit(page);
     await page.locator('#tab-tradefinder').click();
    }else{await waitText(page,'#trade-coverage','No computed endpoints yet');assert.equal(await page.locator('#trade-net').textContent(),'');}
    await page.locator('#base-date').selectOption('2026-12-23');await waitText(page,'#trade-coverage','No computed endpoints yet');assert.equal(await page.locator('#trade-net').textContent(),'');
    await page.locator('#base-date').selectOption('2026-12-24');await page.locator('#trade-next').click();await waitText(page,'#trade-coverage','2026-12-28 16:15 NY');await waitText(page,'#trade-net','NET −268.72m');await waitText(page,'#trade-graph','Gross BUY 1,616.76m');await waitText(page,'#trade-graph','Gross SELL 1,885.48m');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-28');await fit(page);
    await page.locator('#base-date').selectOption('2026-12-23');await waitText(page,'#trade-coverage','2026-12-24 13:15 NY');await waitText(page,'#trade-net','NET −48.09m');await fit(page);
    await page.locator('#base-date').selectOption('2026-11-25');await waitText(page,'#trade-coverage','2026-11-27 13:15 NY');assert.doesNotMatch(await page.locator('#trade-net').textContent(),/\+38\.1m/);assert.equal(await page.locator('#target-date').inputValue(),'2026-11-27');await fit(page);
-   await page.locator('#tab-flow').click();assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-tradefinder').isVisible(),false);
+   await openAnalysis(page,'flow');assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-tradefinder').isVisible(),false);
    await page.locator('#base-date').selectOption(actual[0].date);await waitText(page,'#expiry-source',actual[0].date);await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));
-   await page.locator('#tab-greeks').click();await waitText(page,'#greek-caption',actual[0].date);await waitText(page,'#bench-context',actual[0].date);assert.equal(await page.locator('#bench-rows .bench-row').count(),3);await page.locator('#base-date').selectOption('2026-12-01');await waitText(page,'#bench-rows','958.87');assert.doesNotMatch(await page.locator('#bench-rows').textContent(),/× avg/);await page.locator('#bench-window').selectOption('10');await waitText(page,'#bench-context','5 earlier');await page.locator('#base-date').selectOption(actual[0].date);await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));await waitText(page,'#greek-caption',actual[0].date);assert.ok(await page.locator('#greek-chart rect').count()>0);await fit(page);
+   await openAnalysis(page,'greeks');await waitText(page,'#greek-caption',actual[0].date);await waitText(page,'#bench-context',actual[0].date);assert.equal(await page.locator('#bench-rows .bench-row').count(),3);await page.locator('#base-date').selectOption('2026-12-01');await waitText(page,'#bench-rows','958.87');assert.doesNotMatch(await page.locator('#bench-rows').textContent(),/× avg/);await page.locator('#bench-window').selectOption('10');await waitText(page,'#bench-context','5 earlier');await page.locator('#base-date').selectOption(actual[0].date);await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));await waitText(page,'#greek-caption',actual[0].date);assert.ok(await page.locator('#greek-chart rect').count()>0);await fit(page);
    await page.locator('#detail-forward > summary').click();await page.locator('#forward-demo').click();await waitText(page,'#forward-source','BUILT-IN SYNTHETIC');
    const example=JSON.parse(index.toString('utf8').match(/const forwardFixture=(\{[^\n]+\});/)[1]);
    const fake={...example,data_basis:'archive_proxy',visibility:'private_only'};
@@ -277,7 +278,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.locator('#forward-paste').fill(JSON.stringify(fake));await page.locator('#forward-load-paste').click();await waitText(page,'#forward-source','validated pasted JSON');
    assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
    const pending=dates.find(d=>!actual.some(b=>b.date===d));if(pending){await page.locator('#base-date').selectOption(pending);await waitText(page,'#greek-caption','No calculated scenario');assert.equal(await page.locator('#greek-chart rect').count(),0);}
-   await page.locator('#tab-flow').click();if(pending)await waitText(page,'#expiry-source','No reconstructed');
+   await openAnalysis(page,'flow');if(pending)await waitText(page,'#expiry-source','No reconstructed');
    await page.locator('#base-date').selectOption(actual[0].date);await waitText(page,'#expiry-source',actual[0].date);await page.locator('#target-date').fill('2026-12-01');await waitText(page,'#target-status','2026-11-23 17:00 → 2026-12-01 09:30 NY');await fit(page);await page.locator('#base-date').selectOption('2026-11-25');await page.locator('#target-date').fill('2026-11-27');await waitText(page,'#target-status','2026-11-25 17:00 → 2026-11-27 13:15 NY');await fit(page);await page.locator('#base-date').selectOption(actual[0].date);await page.locator('#target-date').fill('2026-12-01');
    await page.locator('#chart-mode-expiry').click();assert.equal(await page.locator('#expiry-chart').isVisible(),true);await page.locator('#expiry-manual > summary').click();
    // Only already approved public aggregate data; emulate private local envelope.
@@ -287,9 +288,12 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await waitText(page,'#expiry-source','LOCAL PRIVATE EXPIRY SCHEDULE');assert.equal(requests.length,beforeExpiry);await fit(page);
    await page.locator('#tab-vix').click();await waitText(page,'#vol-source','Yahoo derived');await waitText(page,'#vol-charts','Index term curve');await waitText(page,'#vol-result','VIX describes index volatility; it does not price this option.');await fit(page);await page.locator('#vol-mode').selectOption('mixed');await waitText(page,'#vol-result','Index: Upward · VX: Backwardation');await fit(page);
    await page.locator('#tab-decision').click();await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));await waitText(page,'#decision-ladder-amount','NET');await waitText(page,'#decision-ladder-status','Direction uncertain');assert.equal(await page.locator('#decision-ladder-action').textContent(),'NO TRADE');await waitText(page,'#decision-ladder-reason','Direction unresolved. Verify dealer-side evidence');assert.equal(await page.locator('#detail-research').getAttribute('open'),null);assert.ok(await page.locator('#decision-ladder-action').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'decision action below first screen');await fit(page);await page.locator('#target-next').click();await waitText(page,'#decision-ladder-amount','N/A');await waitText(page,'#decision-ladder-reason','No calculated target. Wait for the matching aggregate.');assert.equal(await page.locator('#decision-ladder-coverage').textContent(),'');await page.locator('#target-prev').click();await waitText(page,'#decision-ladder-amount','NET');await waitText(page,'#decision-ladder-reason','Direction unresolved. Verify dealer-side evidence');assert.equal(await page.locator('#support-illustration svg').count(),0);await page.locator('#support-illustration-toggle').click();await waitText(page,'#support-illustration','SYNTHETIC ILLUSTRATION ONLY');assert.equal(await page.locator('#support-illustration svg').count(),2);assert.equal(await page.locator('#support-illustration .teaching-action').count(),2);const boxes=await page.locator('#support-illustration .teaching-card').evaluateAll(nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,bottom:r.bottom,width:r.width}}));if((await page.viewportSize()).width<=540){assert.ok(boxes[1].y>=boxes[0].bottom,'mobile illustrations must stack');assert.ok(boxes.every(b=>b.width>0&&b.x+b.width<=390),'mobile diagram overflow');}await fit(page);await page.locator('#target-next').click();assert.equal(await page.locator('#support-illustration svg').count(),0);assert.equal(await page.locator('#support-illustration-toggle').getAttribute('aria-expanded'),'false');await page.locator('#target-prev').click();await page.locator('#support-illustration-toggle').click();await page.locator('#base-next').click();assert.equal(await page.locator('#support-illustration svg').count(),0);await page.locator('#base-prev').click();await page.locator('#detail-research > summary').click();await page.locator('#decision-mode').selectOption('aligned');await waitText(page,'#decision-result','NO TRADE');await page.locator('#zone-mode').selectOption('above');await waitText(page,'#zone-result','NO TRADE');await page.locator('#wall-mode').selectOption('synthetic');await waitText(page,'#wall-source','SYNTHETIC EXAMPLE');const decisionBefore=await page.locator('#decision-ladder-amount').textContent();await page.locator('#payoff-range-choice').click();await waitText(page,'#payoff-metrics','710');await waitText(page,'#payoff-cost','Includes 10 estimated costs per strategy unit; break-even and P/L are net of those costs.');assert.ok(await page.locator('#payoff-cost').isVisible());await waitText(page,'#payoff-teaching-gate','rich relative IV');assert.equal(await page.locator('#payoff-range-choice').getAttribute('aria-pressed'),'true');await page.locator('#payoff-expansion-choice').click();await waitText(page,'#payoff-teaching-gate','both premiums and costs');assert.equal(await page.locator('#payoff-mode').inputValue(),'long_straddle');assert.equal(await page.locator('#payoff-chart').count(),1);assert.equal(await page.locator('#decision-ladder-amount').textContent(),decisionBefore);assert.match(await page.locator('#payoff-teaching-gate').textContent(),/SYNTHETIC · NO TRADE/);await fit(page);
-   await page.locator('#tab-history').click();
+   await page.locator('#tab-tradefinder').click();
+   assert.deepEqual(await page.locator('#dashboard-tabs button').allTextContents(),['Paprastai','Greeks','VIX','Decisions','Trade finder']);assert.equal(await page.locator('#analysis-modes').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder #strategy-auto').count(),1);
    const strategyTables=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
    await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');
+   if(strategyTables.version===2){const prior=await page.locator('#base-date').inputValue(),asof=strategyTables.adaptive.as_of;await page.locator('#base-date').selectOption(asof);await waitText(page,'#trade-current-research','Tyrimui, ne signalas');const earlier=await page.locator('#base-date option').first().getAttribute('value');if(earlier!==asof){await page.locator('#base-date').selectOption(earlier);await waitText(page,'#trade-current-research','atranka: N/A');assert.doesNotMatch(await page.locator('#trade-current-research').textContent(),/DTE mediana/);}await page.locator('#base-date').selectOption(prior);}
+   await page.locator('#strategy-research-archive > summary').click();
    assert.equal(await page.locator('#strategy-archive').getAttribute('open'),null);
    if(strategyTables.version===2){await waitText(page,'#strategy-families','Geriausios pagrįstos galimybės');await waitText(page,'#strategy-families','Sandorio nėra · 0 kontraktų');assert.ok(await page.locator('#strategy-families details').count());}else await waitText(page,'#strategy-families','Krypties tęsinys');
    await page.locator('#strategy-archive > summary').click();
@@ -304,6 +308,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
     const width=await cell.locator('.strategy-observation-fill').evaluate(e=>parseFloat(e.style.width));assert.ok(Math.abs(width-100*observed/candidates)<0.001);
    }
    await fit(page);
+   await openAnalysis(page,'history');assert.equal(await page.locator('#tab-greeks').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#analysis-modes').isVisible(),true);assert.equal(await page.locator('#strategy-auto').isVisible(),false);
    const originalDate=await page.locator('#base-date').inputValue();
    for(const [key,series] of Object.entries(dailyTables.series)){
     await page.locator('#base-date').selectOption(series.at(-1)[0]);
@@ -313,10 +318,10 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
     if(!key.endsWith('_flow')){
      await page.locator('#daily-metric').selectOption('GEX');
      assert.equal(await page.locator('#daily-levels > div').count(),2);
-     await page.locator('#tab-flow').click();
+     await openAnalysis(page,'flow');
      assert.equal(await page.locator('#daily-values').isVisible(),true);
-     await page.locator('#tab-greeks').click();await fit(page);
-     await page.locator('#tab-history').click();
+     await openAnalysis(page,'greeks');await fit(page);
+     await openAnalysis(page,'history');
     }
     await fit(page);
    }
@@ -326,7 +331,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    const sw=require('./spxw-local-fixture.cjs').fixture('2026-12-01');
    assert.equal(await page.locator('#base-date').inputValue(),sw.date);
    const swBase=await page.locator('#base-date').inputValue(),swTarget=await page.locator('#target-date').inputValue();
-   await page.locator('#tab-history').click();await page.locator('#spxw-local-view > summary').click();const swRequests=requests.length;
+   await openAnalysis(page,'history');await page.locator('#spxw-local-view > summary').click();const swRequests=requests.length;
    await page.locator('#spxw-local-digest').fill(sw.projection_sha256);
    await page.locator('#spxw-local-file').setInputFiles({name:'invented.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(sw))});
    await page.locator('#spxw-local-load').click();await waitText(page,'#spxw-local-status','09:30 NY');await waitText(page,'#spxw-local-caption','not an actual flat book');
@@ -451,7 +456,7 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
    try{
     const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);await waitText(page,'#daily-state','GitHub');await waitText(page,'#base-status','reconstructed dates');
-    await page.locator('#tab-history').click();
+    await openAnalysis(page,'history');
     // Exact 2024 date, deliberately unavailable SPY series. No silent newest/root fallback.
     const d=original.series.SPX24[0][0], next=original.series.SPX24[1][0];
     await page.locator('#base-date').selectOption(d);
@@ -484,7 +489,7 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     let response={status:200,body:JSON.stringify(appended)};
     await page.route('**/data/daily.json',r=>r.fulfill({status:response.status,contentType:'application/json',body:response.body}));
     await page.reload();await waitText(page,'#daily-state','ne rinkos data');await waitText(page,'#base-status','reconstructed dates');
-    await page.locator('#tab-history').click();await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-metric').selectOption('GEX');
+    await openAnalysis(page,'history');await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-metric').selectOption('GEX');
     assert.equal(await page.locator('#daily-plot').innerHTML(),before);assert.doesNotMatch(await page.locator('#daily-info').textContent(),/2099/);assert.doesNotMatch(await page.locator('#daily-span').textContent(),/2099/);
     await page.locator('#daily-coverage > summary').click();assert.equal(await page.locator('#daily-coverage-list li').count(),5);
     await waitText(page,'#daily-coverage-list','2099-12-31');assert.match(await page.locator('#daily-coverage-list').textContent(),/SPXW · modelis.*SPY · sandorių kiekiai.*SPXW · sandorių kiekiai/);await fit(page);

@@ -9,8 +9,9 @@ const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const data=JSON.parse(fs.readFileSync(path.join(root,'data/flows.json'),'utf8'));
 const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+function chooseAnalysis(n,mode){n['#tab-greeks'].click();n['#analysis-mode'].value=mode;n['#analysis-mode'].change();}
 function setup(publicData,volData,detailData,strikeFetch,gexFetch,grossFetch,flipFetch,surfaceFetch,charmFetch,vannaFetch){
-  const nodes=Object.fromEntries(['#global-head',...['view','file','digest','load','clear','source','status','period','rows','compare','notes','spy-controls','spy-next','spy-2_4w','spy-4_8w','spy-open'].map(k=>'#rp04-'+k),...['view','file','digest','load','clear','clock','status','chart','summary','caption'].map(k=>'#spxw-local-'+k),...['open','exit','view','history','file','day','time','status','prefix','source','context','prev','next','play','reset','chart','chart-message',...['box','long','short','skip','state','form','trade-fields','skip-fields','setup','reason','invalidation','stop','target','slip','fee','skip-reason','risk','freeze','record','result','result-detail','detail-wrap','journal-wrap','journal'].map(k=>'paper-'+k)].map(k=>'#replay-'+k),'#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-gex','#chart-mode-charm','#chart-mode-vanna',...['title','mode-wrap','charm-wrap','charm-scope','charm-detail','charm-partition','view','source','summary','status','chart','band','mode','base-wrap','base-only','band-wrap','surface-paging','surface-prev','surface-next','surface-page'].map(k=>'#gex-calendar-'+k),'#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','flow','heat','expiry-select','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-gross-status','#expiry-legend','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['all','next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),'#simple-groups','#simple-details','#simple-detail-context','#simple-detail-match','#simple-detail-record','#simple-detail-back',...['action','mode','time','reason','next','file','clear','import-status'].map(k=>'#simple-'+k),...['simple','flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
+  const nodes=Object.fromEntries(['#global-head','#analysis-modes','#analysis-mode',...['view','file','digest','load','clear','source','status','period','rows','compare','notes','spy-controls','spy-next','spy-2_4w','spy-4_8w','spy-open'].map(k=>'#rp04-'+k),...['view','file','digest','load','clear','clock','status','chart','summary','caption'].map(k=>'#spxw-local-'+k),...['open','exit','view','history','file','day','time','status','prefix','source','context','prev','next','play','reset','chart','chart-message',...['box','long','short','skip','state','form','trade-fields','skip-fields','setup','reason','invalidation','stop','target','slip','fee','skip-reason','risk','freeze','record','result','result-detail','detail-wrap','journal-wrap','journal'].map(k=>'paper-'+k)].map(k=>'#replay-'+k),'#base-prev','#base-next','#target-prev','#target-next','#target-date','#target-status','#target-center','#target-range','#selected-interval','#chart-mode-gex','#chart-mode-charm','#chart-mode-vanna',...['title','mode-wrap','charm-wrap','charm-scope','charm-detail','charm-partition','view','source','summary','status','chart','band','mode','base-wrap','base-only','band-wrap','surface-paging','surface-prev','surface-next','surface-page'].map(k=>'#gex-calendar-'+k),'#chart-mode-session','#chart-mode-expiry','#chart-mode-trades','#chart-mode-live','#chart-mode-levels',...['view','title','source','summary','detail','caption','focus','reset','chart','live','trades','gex','dex','flow','heat','expiry-select','all','target'].map(k=>'#strike-'+k),'#quantity-view','#quantity-chart','#quantity-source','#quantity-summary','#quantity-comment','#quantity-title','#session-view','#expiry-view','#session-chart','#session-source','#session-comment','#session-expiry-details','#session-expiry-text','#session-expiry-summary','#evaluation-window','#evaluation-status','#expiry-gross-status','#expiry-legend','#expiry-bounds','#bench-window','#bench-context','#bench-rows','#base-date','#base-status','#greek-chart','#greek-caption','#detail-research','#support-illustration-toggle','#support-illustration',...['all','next','swing24','swing48','base','coverage','net','range','check','graph','action','endpoint','endpoint-wrap'].map(k=>'#trade-'+k),'#simple-groups','#simple-details','#simple-detail-context','#simple-detail-match','#simple-detail-record','#simple-detail-back',...['action','mode','time','reason','next','file','clear','import-status'].map(k=>'#simple-'+k),...['simple','flow','greeks','vix','decision','history','tradefinder'].flatMap(k=>['#tab-'+k,'#panel-'+k]),'#expiry-file','#expiry-clear','#expiry-paste','#expiry-load-paste','#expiry-source','#expiry-chart','#expiry-comment','#overview-spot','#overview-move','#overview-price-chart','#overview-reason','#overview-context','#overview-scenarios','#forward-paste','#forward-load-paste','#forward-file','#forward-demo','#forward-clear','#forward-source','#forward-summary','#forward-coverage','#forward-ranges','#forward-asof','#forward-target','#forward-spot','#forward-iv','#forward-request-status','#scenario','#status','#session-detail','#coverage-warning','#coverage-counts','#coverage-detail',...['date','amount','interval','range','coverage','status','action','reason'].map(k=>'#decision-ladder-'+k),'#decision-mode','#decision-source','#decision-summary','#decision-evidence','#decision-result','#zone-mode','#zone-source','#zone-metrics','#zone-diagram','#zone-result','#wall-mode','#wall-source','#wall-metrics','#wall-charts','#vol-mode','#vol-source','#vol-charts','#vol-result','#payoff-range-choice','#payoff-expansion-choice','#payoff-teaching-gate','#payoff-mode','#payoff-context','#payoff-legs','#payoff-metrics','#payoff-cost','#payoff-chart','#cards','#ranges','#chart'].map(k=>[k,{
     textContent:'',innerHTML:'',value:'',options:[],disabled:true,
     replaceChildren(){this.options=[]},add(o){this.options.push(o)},
     addEventListener(ev,fn){this[ev]=fn},setAttribute(k,v){this[k]=v}
@@ -428,7 +429,7 @@ test('direct GitHub aggregate loading, free base date selection and isolated tab
  assert.match(n['#expiry-source'].textContent,/No reconstructed/);assert.equal(n['#expiry-chart'].innerHTML,'');
  assert.equal(n['#greek-chart'].innerHTML,'');
  assert.equal(n['#panel-flow'].hidden,false);n['#tab-vix'].click();assert.equal(n['#panel-flow'].hidden,true);assert.equal(n['#panel-vix'].hidden,false);
- n['#tab-flow'].click();assert.equal(n['#panel-flow'].hidden,false);
+ chooseAnalysis(n,'flow');assert.equal(n['#panel-flow'].hidden,false);
  b.bases[0].expiry.raw=['forbidden'];
  const invalid=setup(b);await invalid.ok(data);assert.match(invalid.nodes['#base-status'].textContent,/unavailable/);
  assert.equal(invalid.nodes['#expiry-chart'].innerHTML,'');
@@ -773,7 +774,7 @@ test('Trade finder is separate: real next session coverage, local horizon switch
  n['#trade-swing48'].click();assert.match(n['#trade-check'].textContent,/rates/);assert.equal(n['#target-date'].value,'2026-12-01');
  n['#trade-next'].click();n['#target-date'].value='2026-11-27';n['#target-date'].change();assert.match(n['#trade-coverage'].textContent,/2026-11-25 16:15/);assert.match(n['#trade-net'].textContent,/\+38\.1m/);
  n['#base-date'].value='2026-11-25';n['#base-date'].change();assert.match(n['#trade-coverage'].textContent,/2026-11-27 13:15/);assert.doesNotMatch(n['#trade-net'].textContent,/\+38\.1m/);
- n['#tab-flow'].click();assert.equal(n['#panel-flow'].hidden,false);assert.equal(n['#panel-tradefinder'].hidden,true);assert.equal(n['#base-date'].value,'2026-11-25');assert.equal(n['#target-date'].value,'2026-11-27');
+ chooseAnalysis(n,'flow');assert.equal(n['#panel-flow'].hidden,false);assert.equal(n['#panel-tradefinder'].hidden,true);assert.equal(n['#base-date'].value,'2026-11-25');assert.equal(n['#target-date'].value,'2026-11-27');
  assert.match(html,/id="trade-action">NO TRADE · Research pending/);
 });
 
@@ -797,7 +798,7 @@ test('Trade finder fails closed if companion unavailable, manual forward demo ne
   const x=setup(b,undefined,d);await x.ok(data);await new Promise(setImmediate);const n=x.nodes;
   n['#tab-tradefinder'].click();assert.equal(n['#trade-action'].textContent,'NO TRADE · Data unavailable');assert.match(n['#trade-coverage'].textContent,/Detail unavailable · N\/A/);
   n['#trade-swing24'].click();assert.equal(n['#trade-net'].textContent,'');assert.equal(n['#trade-graph'].hidden,true);
-  n['#tab-greeks'].click();n['#forward-demo'].click();n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/N\/A/);assert.equal(n['#trade-net'].textContent,'');
+  chooseAnalysis(n,'greeks');n['#forward-demo'].click();n['#tab-tradefinder'].click();assert.match(n['#trade-coverage'].textContent,/N\/A/);assert.equal(n['#trade-net'].textContent,'');
  }
 });
 
@@ -1048,7 +1049,7 @@ test('local replay strict validation, hash/coverage and known-at fail closed',as
  }
 });
 test('replay visible prefix independent of future data and global controls; stale file clears',async()=>{
- const x=setup();await x.ok({rows:data.rows});const n=x.nodes,base=n['#base-date'].value,target=n['#target-date'].value; n['#tab-history'].click();n['#replay-open'].click();assert.equal(n['#replay-history'].hidden,true);assert.equal(n['#global-head'].hidden,true);
+ const x=setup();await x.ok({rows:data.rows});const n=x.nodes,base=n['#base-date'].value,target=n['#target-date'].value; chooseAnalysis(n,'history');n['#replay-open'].click();assert.equal(n['#replay-history'].hidden,true);assert.equal(n['#global-head'].hidden,true);
  const f=e=>({size:10000,text:async()=>JSON.stringify(e)});
  const e=syntheticReplay();await x.replayFile(f(e));const first=n['#replay-prefix'].textContent;assert.match(first,/1 completed minutes.*09:29.*101.00 ES points/);
  const changed=structuredClone(e);changed.sessions[0].bars[2][4]=422;changed.sessions[0].bars[2][5]=100000;changed.sessions[0].bars_sha256=require('node:crypto').createHash('sha256').update(JSON.stringify(changed.sessions[0].bars)).digest('hex');
@@ -1057,12 +1058,12 @@ test('replay visible prefix independent of future data and global controls; stal
  n['#replay-time'].value='09:32';n['#replay-time'].change();assert.match(n['#replay-prefix'].textContent,/1 missing cash minutes/);
  n['#replay-day'].value='2026-12-24';n['#replay-day'].change();assert.equal(n['#replay-time'].max,'13:00');assert.equal(n['#replay-time'].value,'09:30');
  let release;const old=x.replayFile({size:100,text:()=>new Promise(r=>release=r)});await x.replayFile(f({}));assert.equal(n['#replay-prefix'].textContent,'N/A');release(JSON.stringify(e));await old;assert.equal(n['#replay-prefix'].textContent,'N/A');
- n['#tab-flow'].click();assert.equal(n['#global-head'].hidden,false);assert.equal(n['#replay-history'].hidden,false);assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);
+ chooseAnalysis(n,'flow');assert.equal(n['#global-head'].hidden,false);assert.equal(n['#replay-history'].hidden,false);assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);
 });
 
 test('Replay chart uses trailing clock window, exact OHLC/volume and no future scale/ARIA leakage',async()=>{
  const x=setup(),n=x.nodes,f=e=>({size:10000,text:async()=>JSON.stringify(e)}),crypto=require('node:crypto');
- n['#tab-history'].click();n['#replay-open'].click();const e=syntheticReplay();await x.replayFile(f(e));
+ chooseAnalysis(n,'history');n['#replay-open'].click();const e=syntheticReplay();await x.replayFile(f(e));
  const a=n['#replay-chart'],prefix=a.innerHTML,label=a['aria-label'],msg=n['#replay-chart-message'].textContent;
  assert.equal((prefix.match(/class="replay-candle /g)||[]).length,1);assert.match(label,/08:30–09:30 NY.*1 observed minutes.*59 unobserved slots.*O 100.00 H 102.50 L 98.50 C 101.00.*Volume 17 contracts/);
  assert.equal(n['#replay-prev'].disabled,true);assert.equal(n['#replay-next'].disabled,false);
@@ -1076,18 +1077,18 @@ test('Replay chart uses trailing clock window, exact OHLC/volume and no future s
  n['#replay-time'].value='10:34';n['#replay-time'].change();assert.equal(a.hidden,true);assert.equal(a.innerHTML,'');assert.match(n['#replay-chart-message'].textContent,/No completed bars/);
 });
 test('Replay transport pauses on manual clock/day/file/exit and stops at early cash close',async()=>{
- const x=setup(),n=x.nodes,f=e=>({size:10000,text:async()=>JSON.stringify(e)});n['#tab-history'].click();n['#replay-open'].click();await x.replayFile(f(syntheticReplay()));
+ const x=setup(),n=x.nodes,f=e=>({size:10000,text:async()=>JSON.stringify(e)});chooseAnalysis(n,'history');n['#replay-open'].click();await x.replayFile(f(syntheticReplay()));
  n['#replay-play'].click();assert.equal(x.timerCount(),1);assert.equal(n['#replay-play'].textContent,'Pause');x.tickReplay();assert.equal(n['#replay-time'].value,'09:31');
  n['#replay-play'].click();assert.equal(x.timerCount(),0);x.tickReplay();assert.equal(n['#replay-time'].value,'09:31');
  n['#replay-play'].click();n['#replay-time'].value='09:32';n['#replay-time'].change();assert.equal(x.timerCount(),0);
  n['#replay-play'].click();n['#replay-day'].value='2026-12-24';n['#replay-day'].change();assert.equal(n['#replay-time'].value,'09:30');assert.equal(x.timerCount(),0);
  n['#replay-time'].value='12:59';n['#replay-time'].change();n['#replay-play'].click();x.tickReplay();assert.equal(n['#replay-time'].value,'13:00');assert.equal(x.timerCount(),0);assert.equal(n['#replay-next'].disabled,true);assert.equal(n['#replay-play'].disabled,true);
  n['#replay-reset'].click();n['#replay-play'].click();await x.replayFile(f({}));assert.equal(x.timerCount(),0);assert.equal(n['#replay-chart'].hidden,true);assert.equal(n['#replay-chart'].innerHTML,'');
- await x.replayFile(f(syntheticReplay()));n['#replay-play'].click();n['#tab-flow'].click();assert.equal(x.timerCount(),0);assert.equal(n['#replay-chart'].innerHTML,'');assert.equal(n['#global-head'].hidden,false);
+ await x.replayFile(f(syntheticReplay()));n['#replay-play'].click();chooseAnalysis(n,'flow');assert.equal(x.timerCount(),0);assert.equal(n['#replay-chart'].innerHTML,'');assert.equal(n['#global-head'].hidden,false);
 });
 
 async function openPaper(e=syntheticReplay()){
- const x=setup(),n=x.nodes;n['#tab-history'].click();n['#replay-open'].click();await x.replayFile({size:10000,text:async()=>JSON.stringify(e)});return x;
+ const x=setup(),n=x.nodes;chooseAnalysis(n,'history');n['#replay-open'].click();await x.replayFile({size:10000,text:async()=>JSON.stringify(e)});return x;
 }
 function paperForm(x,action='long'){
  const n=x.nodes;n['#replay-paper-'+action].click();
@@ -1429,7 +1430,7 @@ test('Simple shell remains unavailable, no fabricated clock, recommendation or p
  assert.equal(n['#panel-simple'].hidden,false);assert.equal(n['#panel-vix'].hidden,true);
  assert.equal(n['#tab-simple']['aria-pressed'],'true');
  n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-vix'].hidden,false);
- n['#tab-history'].click();n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-history'].hidden,false);
+ chooseAnalysis(n,'history');n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-history'].hidden,false);
  assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);
 });
 
@@ -1816,3 +1817,6 @@ require("./dashboard-daily-selection.test.cjs");
 
 // Automated aggregate strategy report UI.
 require("./dashboard-strategy-summary.test.cjs");
+
+
+test('Greeks consolidates analysis modes and preserves date selection; order research belongs only to Trade finder',async()=>{const x=setup();await x.ok({rows:data.rows});const n=x.nodes,base=n['#base-date'].value,target=n['#target-date'].value;for(const mode of ['flow','greeks','history']){chooseAnalysis(n,mode);assert.equal(n['#tab-greeks']['aria-pressed'],'true');assert.equal(n['#analysis-modes'].hidden,false);for(const pane of ['flow','greeks','history'])assert.equal(n['#panel-'+pane].hidden,pane!==mode);assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);}n['#tab-tradefinder'].click();assert.equal(n['#analysis-modes'].hidden,true);assert.equal(n['#tab-greeks']['aria-pressed'],'false');assert.equal(n['#panel-tradefinder'].hidden,false);n['#tab-greeks'].click();assert.equal(n['#panel-history'].hidden,false);assert.equal(n['#analysis-mode'].value,'history');const nav=html.match(/<nav class="tabs" id="dashboard-tabs"[\s\S]*?<\/nav>/)[0];assert.doesNotMatch(nav,/tab-flow|tab-history/);assert.match(html,/<div id="panel-tradefinder"[\s\S]*?id="strategy-auto"[\s\S]*?<div id="panel-history"/);});
