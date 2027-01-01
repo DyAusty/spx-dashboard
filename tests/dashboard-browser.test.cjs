@@ -418,7 +418,9 @@ test('DVS025a exact historical daily-series selection, prefix and automatic refr
    const context=await browser.newContext(opts);
    try{
     const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(url);await waitText(page,'#daily-state','GitHub');await waitText(page,'#base-status','reconstructed dates');
+    // Emulate a foreground tab for the synthetic visibilitychange refresh; headless pages can start hidden.
+    await page.addInitScript(()=>Object.defineProperty(document,'hidden',{configurable:true,get:()=>false}));
+    await page.goto(url);await page.bringToFront();await waitText(page,'#daily-state','GitHub');await waitText(page,'#base-status','reconstructed dates');
     await page.locator('#tab-history').click();
     // Exact 2024 date, deliberately unavailable SPY series. No silent newest/root fallback.
     const d=original.series.SPX24[0][0], next=original.series.SPX24[1][0];
