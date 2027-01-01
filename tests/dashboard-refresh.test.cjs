@@ -1605,3 +1605,31 @@ test('late historical flow response cannot replace selected forward-only VIX and
    assert.ok(n['#decision-source'].textContent.includes(day),n['#decision-source'].textContent);
  }
 });
+
+test('DVS024b local RP05 daily comparison validates denominators, no trade and distinct modes',async()=>{
+ const {fixture,summary,raw}=require('./rp05-local-fixture.cjs'),x=setup(),p=fixture(),n=x.nodes,f=raw(p),global=[n['#base-date'].value,n['#target-date'].value];
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,/2\/3.*SPX cash/);
+ assert.match(n['#rp04-rows'].innerHTML,/Charm centras.*1\/2 \(50 %\)/);
+ assert.match(n['#rp04-compare'].innerHTML,/1 ses.*1\.00 %/);
+ assert.match(n['#rp04-notes'].textContent,/1\/2/);
+ assert.equal(n['#rp04-source'].disabled,true);assert.equal(n['#rp04-source'].value,'SPX_cash');
+ assert.deepEqual([n['#base-date'].value,n['#target-date'].value],global);
+ for(const mutate of [z=>z.public_sync_allowed=true,z=>z.actual_option_pnl=5,z=>z.rows[0].as_of=z.rows[1].as_of,z=>z.rows[1]=z.rows[0],z=>z.rows[0].gamma.strictly_supported_sign=1,z=>z.rows[0].price.next_range_bps=-1,z=>z.summary.charm.center_sign.n++,z=>z.summary.gamma.center_sign.amplifying.mean_next_range_bps=0,z=>z.rows[0].raw_contract='protected',z=>z.rows[0].price.base_spot_minus_cash_close=999]){
+  const z=fixture();mutate(z);const f=raw(z);assert.equal(await x.rpLoad(f.file,f.digest),false);assert.equal(n['#rp04-rows'].innerHTML,'');
+ }
+ assert.equal(await x.rpLoad(f.file,'c'.repeat(64)),false);
+ const z=fixture();z.rows[0].charm.low_usd=-1;z.rows[0].charm.strictly_supported_sign=null;z.summary=summary(z.rows);
+ const g=raw(z);assert.equal(await x.rpLoad(g.file,g.digest),true);assert.match(n['#rp04-notes'].textContent,/0\/2.*N\/A/);
+ const old=require('./rp04-local-fixture.cjs').raw(require('./rp04-local-fixture.cjs').fixture());assert.equal(await x.rpLoad(old.file,old.digest),true);assert.equal(n['#rp04-source'].disabled,false);assert.match(n['#rp04-status'].textContent,/21\/24/);
+ let release;const delayed={size:f.file.size,arrayBuffer:()=>new Promise(r=>release=r)},pending=x.rpLoad(delayed,f.digest);x.rpClear();release(await f.file.arrayBuffer());assert.equal(await pending,false);assert.equal(n['#rp04-rows'].innerHTML,'');
+});
+
+test('DVS024b exact externally staged private report local VM only',{skip:!process.env.RP05_PRIVATE_REPORT},async()=>{
+ const {raw}=require('./rp05-local-fixture.cjs'),x=setup(),bytes=fs.readFileSync(process.env.RP05_PRIVATE_REPORT),p=JSON.parse(bytes),f=raw(bytes.toString('utf8')),n=x.nodes;
+ assert.equal(await x.rpLoad(f.file,f.digest),true);
+ assert.match(n['#rp04-status'].textContent,new RegExp(p.summary.observed+'/'+p.summary.roster+' stebėtų'));
+ assert.ok(n['#rp04-rows'].innerHTML.includes(p.summary.charm.center_sign.center_or_supported_correct+'/'+p.summary.charm.center_sign.n));
+ assert.ok(n['#rp04-rows'].innerHTML.includes(p.summary.charm.center_sign.matched_prior_day_momentum_correct+'/'+p.summary.charm.center_sign.n));
+ x.rpClear();assert.equal(n['#rp04-rows'].innerHTML,'');
+});
