@@ -3271,7 +3271,8 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  function exactKey(day){const choices=index.get(day)||[];return wanted?(choices.includes(wanted)?wanted:''):(choices[0]||'');}
  function clearDaily(){for(const id of ['meta','span','note'])q(id).textContent='';for(const id of ['values','levels','plot'])q(id).replaceChildren();q('plot').removeAttribute('aria-label');}
  function visible(){
-  panel.hidden=!['history','flow','greeks'].includes(activeDashboardTab)||(!index.has(date.value)&&!wanted&&activeDashboardTab!=='history');
+  const reconstructed=publicBases.some(x=>x.date===date.value)||legacyDay(date.value);
+  panel.hidden=activeDashboardTab!=='history'&&(!['flow','greeks'].includes(activeDashboardTab)||reconstructed||(!index.has(date.value)&&!wanted));
  }
  panel.addEventListener('tabview',visible);
  function show(day){
