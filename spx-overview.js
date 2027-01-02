@@ -19,14 +19,21 @@
  function validDaySurface(p,r){
   const pair=v=>Array.isArray(v)&&v.length===2&&((v[0]===null&&v[1]===null)||(n(v[0])&&n(v[1])&&v[1]>=0));
   const exact=Array.isArray(p?.spots)&&p.spots.length===41&&p.spots.every((s,i)=>n(s)&&s>0&&(!i||s>p.spots[i-1]))&&p.spots[20]===r[1];
-  if(!exact||p?.schema_version!==1||p.kind!=='public_spx_day_surface'||p.date!==r[0]||p.session!==r[3]||Date.parse(p.as_of)!==Date.parse(r[2])||p.spot!==r[1]||r[4]!=='matched'||!eq(p.metrics,dayNames)||p.unit!=='USD millions'||!Number.isInteger(p.modeled_rows)||!Number.isInteger(p.total_rows)||p.modeled_rows<=0||p.total_rows<p.modeled_rows)return false;
+  const rebased=p?.schema_version===2&&r[4]==='incompatible';
+  const original=p?.schema_version===1&&r[4]==='matched';
+  if(!exact||(!rebased&&!original)||p.kind!=='public_spx_day_surface'||p.date!==r[0]||p.session!==r[3]||Date.parse(p.as_of)!==Date.parse(r[2])||p.spot!==r[1]||!eq(p.metrics,dayNames)||p.unit!=='USD millions'||!Number.isInteger(p.modeled_rows)||!Number.isInteger(p.total_rows)||p.modeled_rows<=0||p.total_rows<p.modeled_rows)return false;
   const times=p.times,ms=Array.isArray(times)?times.map(Date.parse):[];
   if(ms.length<8||ms.length>16||ms[0]!==Date.parse(r[2])||!ms.every((t,i)=>n(t)&&(!i||t>ms[i-1]))||!times.slice(1).every(t=>t.slice(0,10)===p.session))return false;
   if(!Array.isArray(p.cells)||p.cells.length!==41||!p.cells.every(row=>Array.isArray(row)&&row.length===ms.length&&row.every(c=>Array.isArray(c)&&c.length===4&&c.every(pair))))return false;
-  const base=p.cells[20][0][0];return n(r[6][0])&&n(r[6][1])&&Math.abs(base[0]-r[6][0]/1e6)<.011&&Math.abs(base[1]-r[6][1]/1e6)<.011;
+  const base=p.cells[20][0][0];
+  if(original)return n(r[6][0])&&n(r[6][1])&&Math.abs(base[0]-r[6][0]/1e6)<.011&&Math.abs(base[1]-r[6][1]/1e6)<.011;
+  const b=p.basis,finitePair=v=>pair(v)&&v.every(n),near=(a,z)=>Math.abs(a-z)<=Math.max(.02,Math.abs(z)*2e-10);
+  if(p.coverage!=='SPX anchor; both roots repriced; partial inferred inventory'||!b||!eq(Object.keys(b).sort(),['anchor','original_spots','root_gex_usd','root_dex_usd','gex_usd','dex_usd'].sort())||b.anchor!=='SPX'||!Array.isArray(b.original_spots)||b.original_spots.length!==2||b.original_spots[0]!==r[1]||!n(b.original_spots[1])||b.original_spots[1]<=0||b.original_spots[1]===r[1]||Math.abs(r[1]-b.original_spots[1])/r[1]*100>.1)return false;
+  for(const key of ['gex','dex']){const roots=b['root_'+key+'_usd'],total=b[key+'_usd'];if(!Array.isArray(roots)||roots.length!==2||!roots.every(finitePair)||!finitePair(total)||!total.every((v,i)=>near(roots[0][i]+roots[1][i],v)))return false;}
+  return finitePair(base)&&base.every((v,i)=>Math.abs(v-b.gex_usd[i]/1e6)<.011);
  }
  function fetchDay(r){
-  const key=r[0];if(r[4]!=='matched'||dayCache.has(key)||dayInflight.has(key)||Date.now()-(dayFailures.get(key)||0)<300000)return;
+  const key=r[0];if(!['matched','incompatible'].includes(r[4])||dayCache.has(key)||dayInflight.has(key)||Date.now()-(dayFailures.get(key)||0)<300000)return;
   dayInflight.add(key);fetchJSON('data/spx-day-surface/'+key+'.json').then(p=>{if(!validDaySurface(p,r))throw Error('surface');dayCache.set(key,p);}).catch(()=>dayFailures.set(key,Date.now())).finally(()=>{dayInflight.delete(key);if(selected()===key)renderDay(r);});
  }
  function validObservedPath(o,p){
@@ -65,7 +72,7 @@
    for(let y=0;y<height;y++){
     const py=clamp(rows-.5-(y+.5)*rows/height,rows-1),y0=Math.floor(py),y1=Math.min(rows-1,y0+1),dy=py-y0;
     for(let x=0;x<width;x++){
-     const px=clamp((x+.5)*cols/width-.5,cols-1),x0=Math.floor(px),x1=Math.min(cols-1,x0+1),dx=px-x0;
+     const px=clamp((x+.5)*cols/width-.5,cols-1),x0=k===3?Math.round(px):Math.floor(px),x1=k===3?x0:Math.min(cols-1,x0+1),dx=k===3?0:px-x0;
      const v00=grid[y0][x0],v01=grid[y0][x1],v10=grid[y1][x0],v11=grid[y1][x1];
      const v=[v00,v01,v10,v11].every(n)?(1-dy)*((1-dx)*v00+dx*v01)+dy*((1-dx)*v10+dx*v11):grid[Math.round(py)][Math.round(px)];
      const rgb=dayRGB(v,scale,k),i=4*(y*width+x);a[i]=rgb[0];a[i+1]=rgb[1];a[i+2]=rgb[2];a[i+3]=255;
@@ -78,7 +85,7 @@
   const box=q('day-box'),svg=q('day-chart');if(!box)return;
   const p=dayCache.get(r[0]);fetchDay(r);
   if(!p||!validDaySurface(p,r)){q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent=dayInflight.has(r[0])?'Įkeliama…':'N/A';svg.innerHTML='';svg.setAttribute('hidden','');q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;return;}
-  svg.removeAttribute('hidden');q('day-controls').hidden=false;
+  svg.removeAttribute('hidden');q('day-controls').hidden=false;if(p.schema_version===2)q('coverage').textContent=r[0]+' · SPX dienos modelis';
   fetchObservedPath(p,r);const o=observedCache.get(p.session),observed=validObservedPath(o,p)?o:null;
   q('day-title').textContent=(target()===p.session?'Dienos vaizdas':'Kita sesija')+' · '+p.session+' · modelis';
   q('day-controls').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===dayMetric)));
@@ -93,7 +100,7 @@
   if(gradient)out+='<image id="cs-day-gradient" x="'+left+'" y="'+top+'" width="510" height="'+modelHeight+'" href="'+gradient+'" preserveAspectRatio="none" pointer-events="none"/>';
   for(let i=0;i<rowsN;i++)for(let j=first;j<p.times.length;j++){ 
    const pair=p.cells[i][j][idx],y=top+(rowsN-i-1)*h,x=left+(j-first)*w;
-   const val=pair[0],radius=pair[1],amb=val!==null&&Math.abs(val)<=radius;
+   const val=pair[0],radius=pair[1],amb=val!==null&&radius>0&&Math.abs(val)<=radius;
    out+='<g data-surface-row="'+i+'" data-surface-column="'+j+'" class="cs-click"><rect x="'+x+'" y="'+y+'" width="'+(w+.15)+'" height="'+(h+.15)+'" fill="'+(gradient?'transparent':dayColor(val,scale,idx))+'"/>'+(amb?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#day-uncertain)"/>':'')+'<title>'+timeLabel(j)+' • '+fmt(p.spots[i])+' • '+fmt(val)+' ± '+fmt(radius)+' mln. USD</title></g>';
   }
   for(const i of [0,10,20,30,40]){const y=top+(rowsN-i-.5)*h;out+=label(right+6,y+4,fmt(p.spots[i]),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
@@ -106,10 +113,10 @@
    out+=observedLine(observed,p,interval,left,w,Y);
   }
   svg.innerHTML=out;
-  const saved=dayPoint?.date===p.date?dayPoint:{date:p.date,i:20,j:first};const point={...saved,j:Math.max(first,saved.j)};const v=p.cells[point.i][point.j][idx];
+  const expiryJ=idx===3?p.times.findIndex((_,j)=>j>=first&&p.cells.some(row=>row[j][idx][0]!==null&&(row[j][idx][0]!==0||row[j][idx][1]!==0))):-1;const saved=dayPoint?.date===p.date?dayPoint:{date:p.date,i:20,j:expiryJ>=first?expiryJ:first};const point={...saved,j:Math.max(first,saved.j)};const v=p.cells[point.i][point.j][idx];
   const overnight=q('day-overnight');overnight.hidden=!interval;overnight.textContent=interval?'Iki atidarymo · '+fmt(p.cells[point.i][1][idx][0])+' ± '+fmt(p.cells[point.i][1][idx][1])+' mln. USD':'';
   q('day-readout').textContent=timeLabel(point.j)+' · SPX '+fmt(p.spots[point.i])+' · '+fmt(v[0])+' ± '+fmt(v[1])+' mln. USD';
-  q('day-legend').textContent=(idx===0?'− Gamma · + Gamma':idx===3?'Pardavimas · Pirkimas (expiry)':'Pardavimas · Pirkimas')+(observed?' · SPX kaina (30 min.)':'');
+  q('day-legend').textContent=(idx===0?'− Gamma · + Gamma':idx===3?'Galiojimo pabaiga · Pardavimas / Pirkimas':idx===2?'IV +1 pp · Pardavimas / Pirkimas':'Pardavimas · Pirkimas')+(observed?' · SPX kaina (30 min.)':'');
  }
  q('day-controls')?.addEventListener('click',e=>{const b=e.target.closest('button[data-day-metric]');if(!b)return;dayMetric=Number(b.dataset.dayMetric);render();});
  q('day-chart')?.addEventListener('click',e=>{const t=e.target.closest('[data-surface-row]');if(!t)return;dayPoint={date:selected(),i:Number(t.dataset.surfaceRow),j:Number(t.dataset.surfaceColumn)};render();});

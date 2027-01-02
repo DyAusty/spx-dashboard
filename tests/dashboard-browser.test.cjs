@@ -454,7 +454,10 @@ test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY tr
  for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
    const context=await browser.newContext(opts);try{
     const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.setFixedTime(new Date('2027-01-02T12:00:00Z'));await page.goto(url);
-    await waitText(page,'#cs-coverage','2026-12-31');assert.equal(await page.locator('#cs-coverage').textContent(),'2026-12-31');await waitText(page,'#cs-expiry-range','55 galiojimų');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#tab-greeks').textContent(),'SPX');assert.equal(await page.locator('#daily-box').isVisible(),false);assert.equal(await page.locator('#combined-spx-view').isVisible(),true);assert.match(await page.locator('#cs-total').textContent(),/1.?993,41/);assert.ok(await page.locator('#cs-price-chart path').count()>0);assert.ok(await page.locator('#cs-map [data-cs-expiry]').count()===61*8);const mapRows=await page.locator('#cs-map text').allTextContents();assert.ok(mapRows.includes('7115')&&mapRows.includes('7415'));assert.equal(await page.locator('#cs-map-note').isVisible(),false);assert.equal(await page.locator('#cs-map-note').textContent(),'');await waitText(page,'#cs-day-title','2027-01-04');assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.match(await page.locator('#cs-day-gradient').getAttribute('href'),/^data:image\/png/);assert.ok(await page.locator('#cs-day-chart text[x="525"]').count()===5);assert.match(await page.locator('#cs-day-readout').textContent(),/309,84/);await page.locator('#cs-day-controls [data-day-metric="1"]').click();assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*13);assert.equal(await page.locator('#cs-day-chart [data-surface-column="1"]').count(),0);assert.match(await page.locator('#cs-day-readout').textContent(),/09:30–10:00.*1,37/);assert.match(await page.locator('#cs-day-overnight').textContent(),/364,46/);assert.equal(await page.locator('#cs-day-overnight').isVisible(),true);await page.locator('#cs-day-controls [data-day-metric="0"]').click();assert.equal(await page.locator('#cs-day-overnight').isVisible(),false);assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.ok(await page.locator('#cs-history-chart [data-cs-day]').count()===30);
+    await waitText(page,'#cs-coverage','2026-12-31');assert.equal(await page.locator('#cs-coverage').textContent(),'2026-12-31');await waitText(page,'#cs-expiry-range','55 galiojimų');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#tab-greeks').textContent(),'SPX');assert.equal(await page.locator('#daily-box').isVisible(),false);assert.equal(await page.locator('#combined-spx-view').isVisible(),true);assert.match(await page.locator('#cs-total').textContent(),/1.?993,41/);assert.ok(await page.locator('#cs-price-chart path').count()>0);assert.ok(await page.locator('#cs-map [data-cs-expiry]').count()===61*8);const mapRows=await page.locator('#cs-map text').allTextContents();assert.ok(mapRows.includes('7115')&&mapRows.includes('7415'));assert.equal(await page.locator('#cs-map-note').isVisible(),false);assert.equal(await page.locator('#cs-map-note').textContent(),'');await waitText(page,'#cs-day-title','2027-01-04');assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.match(await page.locator('#cs-day-gradient').getAttribute('href'),/^data:image\/png/);assert.ok(await page.locator('#cs-day-chart text[x="525"]').count()===5);assert.match(await page.locator('#cs-day-readout').textContent(),/309,84/);await page.locator('#cs-day-controls [data-day-metric="1"]').click();assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*13);assert.equal(await page.locator('#cs-day-chart [data-surface-column="1"]').count(),0);assert.match(await page.locator('#cs-day-readout').textContent(),/09:30–10:00.*1,37/);assert.match(await page.locator('#cs-day-overnight').textContent(),/364,46/);assert.equal(await page.locator('#cs-day-overnight').isVisible(),true);
+    await page.locator('#cs-day-controls [data-day-metric="2"]').click();await waitText(page,'#cs-day-legend','IV +1 pp');assert.equal(await page.locator('#cs-day-chart rect[fill="url(#day-uncertain)"]').count(),41*14);
+    await page.locator('#cs-day-controls [data-day-metric="3"]').click();await waitText(page,'#cs-day-legend','Galiojimo pabaiga');assert.equal(await page.locator('#cs-day-chart rect[fill="url(#day-uncertain)"]').count(),41);assert.equal(await page.locator('#cs-day-chart [data-surface-column="1"] rect[fill="url(#day-uncertain)"]').count(),0);assert.match(await page.locator('#cs-day-readout').textContent(),/16:00.*701,54/);
+    await page.locator('#cs-day-controls [data-day-metric="0"]').click();assert.equal(await page.locator('#cs-day-overnight').isVisible(),false);assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.ok(await page.locator('#cs-history-chart [data-cs-day]').count()===30);
     assert.equal(await page.locator('#cs-observed-price').count(),0);
     await page.locator('#base-date').selectOption('2026-12-04');await waitText(page,'#cs-day-title','2026-12-07');await waitText(page,'#cs-day-legend','SPX kaina');
     assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#cs-observed-price .cs-observed-mark').count(),12);
@@ -529,4 +532,32 @@ test('Observed SPX path rejects future/misaligned samples and splits missing bin
  assert.match(markup,/data-points="11"/);assert.match(markup,/pointer-events="none"/);
  const bad=JSON.parse(JSON.stringify(p));bad.bins[1][0]=bad.bins[0][0];assert.equal(fn.validObservedPath(bad,s),false);
  now=Date.parse('2026-12-07T18:00:00Z');assert.equal(fn.validObservedPath(p,s),false);
+});
+
+test('SPX anchor schema preserves exact original parity and discrete expiry colours',()=>{
+ const vm=require('node:vm'),src=fs.readFileSync(path.join(root,'spx-overview.js'),'utf8');
+ const valid=src.slice(src.indexOf(' function validDaySurface'),src.indexOf(' function fetchDay'));
+ const gradient=src.slice(src.indexOf(' function dayRGB'),src.indexOf(' function renderDay'));
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ let rgba;
+ const doc={createElement:()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:im=>{rgba=im.data}}),toDataURL:()=> 'data:image/png;base64,fixture'})};
+ const f=vm.runInNewContext(valid+gradient+';({validDaySurface,dayGradient,dayRGB})',{n:Number.isFinite,eq:(a,b)=>JSON.stringify(a)===JSON.stringify(b),dayNames:['Gamma','Charm','Vanna','Expiry'],Date,document:doc,dayGradientCache:new Map()});
+ const p=JSON.parse(fs.readFileSync(path.join(root,'data/spx-day-surface/2026-12-31.json'))),
+    row=JSON.parse(fs.readFileSync(path.join(root,'data/spx-combined.json'))).rows.find(r=>r[0]===p.date);
+ assert.equal(f.validDaySurface(p,row),true);
+ // Synthetic shape exercising the newly supported repriced schema only, not a real market result.
+ const r=clone(row);r[4]='incompatible';r[6]=[null,null,false];
+ const base=p.cells[20][0][0].map(v=>v*1e6),q=clone(p);
+ q.schema_version=2;q.coverage='SPX anchor; both roots repriced; partial inferred inventory';
+ q.basis={anchor:'SPX',original_spots:[p.spot,p.spot-2],root_gex_usd:[base,[0,0]],root_dex_usd:[[2,1],[3,2]],gex_usd:base,dex_usd:[5,3]};
+ assert.equal(f.validDaySurface(q,r),true);
+ const wrong=clone(q);wrong.basis.gex_usd[0]+=100000;assert.equal(f.validDaySurface(wrong,r),false);
+ const wrongSpot=clone(q);wrongSpot.basis.original_spots[1]-=100;assert.equal(f.validDaySurface(wrongSpot,r),false);
+ assert.equal(f.validDaySurface(p,r),false);assert.equal(f.validDaySurface(q,row),false);
+ // January 4 actual Expiry is zero through 15:30; no event colour may smear into that cell.
+ const scale=Math.max(...p.cells.flatMap(a=>a.slice(1).map(c=>Math.abs(c[3][0]))));
+ f.dayGradient(p,3,1,scale);
+ const px=(x,y)=>Array.from(rgba.slice(4*(y*510+x),4*(y*510+x)+3));
+ assert.deepEqual(px(473,160),Array.from(f.dayRGB(0,scale,3)));
+ assert.notDeepEqual(px(474,160),Array.from(f.dayRGB(0,scale,3)));
 });
