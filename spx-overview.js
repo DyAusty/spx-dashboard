@@ -6,6 +6,7 @@
  const root=document.body,labels=['GEX','DEX','Gamma','Charm','Vanna','Hedge'],keys=['gex','dex','gamma_price_only','charm_time_only','vanna_iv_only','total_joint'];
  const n=Number.isFinite,fmt=x=>n(x)?x.toLocaleString('lt-LT',{maximumFractionDigits:2}):'N/A',m=x=>n(x)?fmt(x/1e6):'N/A',day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&new Date(x).toISOString().slice(0,10)===x,eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  let rows=[],index=[],cache=new Map(),pending=new Set(),failed=new Map(),lastError=false,loading=false;
+ let rootGridIndex=[],rootGridCache=new Map(),rootGridPending=new Set(),rootGridFailed=new Map();
  let keyIndex=[],keyCache=new Map(),keyPending=new Set(),keyFailed=new Map(),anchorKeyCache=new Map(),anchorKeyPending=new Set(),anchorKeyFailed=new Map();
  const selected=()=>baseEl.value,target=()=>targetEl.value,metric=()=>q('metric').selectedIndex;
  function validDaily(p){return p?.schema_version===1&&p.kind==='public_spx_combined_daily'&&p.unit_usd===1&&eq(p.metrics,keys)&&Array.isArray(p.rows)&&p.rows.length>0&&p.rows.length<5000&&p.rows.every((r,i)=>Array.isArray(r)&&r.length===12&&day(r[0])&&(!i||r[0]>p.rows[i-1][0])&&n(r[1])&&r[1]>0&&typeof r[2]==='string'&&r[2].slice(0,10)===r[0]&&day(r[3])&&r[3]>r[0]&&['matched','single','incompatible'].includes(r[4])&&r[5]===(r[4]==='single'?1:2)&&r.slice(6).every(a=>Array.isArray(a)&&a.length===3&&typeof a[2]==='boolean'&&(a[0]===null&&a[1]===null&&!a[2]||r[4]!=='incompatible'&&n(a[0])&&n(a[1])&&a[1]>=0)));}
@@ -148,6 +149,37 @@
   pending.add(e.sha256);fetch(e.file,{cache:'no-cache'}).then(x=>{if(!x.ok)throw Error('fetch');return x.text();}).then(async raw=>{if(raw.length!==e.bytes)throw Error('bytes');const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');if(sha!==e.sha256)throw Error('digest');const d=JSON.parse(raw);if(!validDoc(d,r))throw Error('schema');cache.set(e.sha256,d);if(selected()===r[0])render();}).catch(()=>{failed.set(e.sha256,Date.now());}).finally(()=>pending.delete(e.sha256));
  }
  function doc(r){const e=index.find(x=>x.date===r[0]&&x.coverage===r[4]);return e&&cache.get(e.sha256);}
+ function validRootGridIndex(p){
+  const entries=p?.entries;if(p?.schema_version!==1||p.kind!=='public_expiry_strike_index'||!Array.isArray(entries)||entries.length>=5000)return false;
+  const roots=entries.filter(e=>keyGenerations[e.series]);return new Set(roots.map(e=>e.series+'|'+e.date)).size===roots.length&&roots.every(e=>eq(Object.keys(e).sort(),['series','date','file','bytes','sha256'].sort())&&day(e.date)&&e.file==='data/expiry-strikes/'+e.series+'/'+e.date.slice(0,4)+'/'+e.date+'.json'&&Number.isSafeInteger(e.bytes)&&e.bytes>0&&e.bytes<900000&&/^[a-f0-9]{64}$/.test(e.sha256));
+ }
+ function validRootGrid(p,e,r){
+  if(!p||!eq(Object.keys(p).sort(),['schema_version','kind','series','generation_start','date','scenario_target','unit_usd','metrics','expiries'].sort())||p.kind!=='public_expiry_strike_levels'||p.series!==e.series||p.generation_start!==keyGenerations[e.series]||p.date!==e.date||p.date!==r[0]||p.scenario_target!==r[3])return false;
+  const fake={...p,kind:'public_spx_combined_expiry',as_of:r[2],coverage:'single',source_count:1},row=[...r];row[4]='single';row[5]=1;return validDoc(fake,row);
+ }
+ function rootGridEntry(r,series){return rootGridIndex.find(e=>e.series===series&&e.date===r[0]);}
+ function requestRootGrid(r){
+  const name=r[0]<'2025-01-02'?'SPX24':'SPX';
+  for(const series of r[4]==='matched'?[name,'SPXW']:[name]){
+   const e=rootGridEntry(r,series);if(!e||rootGridCache.has(e.sha256)||rootGridPending.has(e.sha256)||Date.now()-(rootGridFailed.get(e.sha256)||0)<300000)continue;
+   rootGridPending.add(e.sha256);fetch(e.file,{cache:'no-cache'}).then(x=>{if(!x.ok)throw Error('fetch');return x.text();}).then(async raw=>{
+    if(new TextEncoder().encode(raw).length!==e.bytes)throw Error('bytes');
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');if(sha!==e.sha256)throw Error('digest');
+    const p=JSON.parse(raw);if(!validRootGrid(p,e,r))throw Error('schema');rootGridCache.set(e.sha256,p);
+   }).catch(()=>rootGridFailed.set(e.sha256,Date.now())).finally(()=>{rootGridPending.delete(e.sha256);if(selected()===r[0])render();});
+  }
+ }
+ function rootGridDoc(r){
+  const lookup=series=>{const e=rootGridEntry(r,series);return e&&rootGridCache.get(e.sha256);};
+  const standard=lookup(r[0]<'2025-01-02'?'SPX24':'SPX'),weekly=r[4]==='matched'?lookup('SPXW'):null;
+  if(!standard)return null;
+  if(!weekly)return {...standard,coverage:'single',source_count:1,fallback:true};
+  const add=rs=>{let v=rs.filter(n);return v.length?v.reduce((a,b)=>a+b,0):null;};
+  const group=rs=>{const by=new Map();for(const x of rs){if(!by.has(x[0]))by.set(x[0],[]);by.get(x[0]).push(x);}return by;};
+  const merge=rs=>[rs[0][0],rs.reduce((x,r)=>x+r[1],0),...keys.map((_,i)=>[add(rs.map(x=>x[i+2][0])),add(rs.map(x=>x[i+2][1]))])];
+  const expiries=[...group([...standard.expiries,...weekly.expiries])].sort((a,b)=>a[0].localeCompare(b[0])).map(([_,rs])=>[...merge(rs),[...group(rs.flatMap(x=>x[8]))].sort((a,b)=>a[0]-b[0]).map(([_,xs])=>merge(xs))]);
+  return {...standard,expiries,coverage:'matched',source_count:2,fallback:true};
+ }
  function cards(el,items){el.replaceChildren(...items.map(([name,value,sub])=>{const box=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small');b.textContent=value;s.textContent=sub||'';box.append(name,b,s);return box;}));}
  function levels(d,k){const by=new Map();for(const e of d?.expiries||[])for(const s of e[8]){const v=s[k+2][0];if(v!==null)by.set(s[0],(by.get(s[0])||0)+v/100);}return [...by.entries()];}
  const keyGenerations={SPX24:'2024-02-02',SPX:'2025-01-02',SPXW:'2026-03-19'};
@@ -211,7 +243,8 @@
  }
  function positionMap(d,r,k){
   const svg=q('map');q('map-title').textContent='Pozicijų žemėlapis · '+labels[k];
-  if(!d){svg.innerHTML='';q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
+  if(!d){svg.innerHTML='';svg.setAttribute('hidden','');q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
+  svg.removeAttribute('hidden');svg.dataset.mapDate=r[0];svg.dataset.mapBasis=d.coverage==='matched'?'combined':'standard';
   const j=d.expiries.findIndex(e=>e[0]===target()),start=j>=8?Math.min(j-4,d.expiries.length-8):0,ex=d.expiries.slice(Math.max(start,0),Math.max(start,0)+8);
   const xmap=ex.map(e=>new Map(e[8].map(x=>[x[0],x[k+2]]))),strikeSet=[...new Set(ex.flatMap(e=>e[8].map(x=>x[0])))].sort((a,b)=>Math.abs(a-r[1])-Math.abs(b-r[1])).slice(0,61).sort((a,b)=>b-a);
   if(!strikeSet.length){svg.innerHTML='';return;}
@@ -227,7 +260,7 @@
    for(const [a,exp] of ex.entries()){const val=xmap[a].get(s),v=val?.[0],rad=val?.[1],x=x0+a*w,ok=v!==undefined&&v!==null,fill=ok?(v<0?'#c95456':v>0?'#219e87':'#334155'):'#18283e',alpha=ok?Math.max(.20,Math.abs(v)/max):1,amb=ok&&rad!==null&&Math.abs(v)<=rad;out+='<g class="cs-click" data-cs-expiry="'+exp[0]+'" tabindex="0" role="button" aria-label="'+exp[0]+' strike '+s+' · '+(ok?fmt(v/100):'N/A')+'"><rect x="'+(x+2)+'" y="'+(y+1)+'" width="'+(w-4)+'" height="'+(rowH-2)+'" rx="3" fill="'+fill+'" fill-opacity="'+alpha+'"/>'+(amb?'<rect x="'+(x+2)+'" y="'+(y+1)+'" width="'+(w-4)+'" height="'+(rowH-2)+'" rx="3" fill="url(#cs-hatch)"/>':'')+'<title>'+exp[0]+' · '+s+' · '+(ok?fmt(v/100)+' mln. USD ± '+fmt(rad/100):'N/A')+'</title></g>';}
   }
   const py=top+closest*rowH+rowH/2;out+='<path d="M5 '+py+'H598" stroke="#f5c46b" stroke-width="1.7" stroke-dasharray="4 3"/>';
-  svg.innerHTML=out;q('map-note').textContent='';q('map-note').hidden=true;
+  svg.innerHTML=out;q('map-note').textContent=d.fallback&&d.coverage==='single'?'SPX · 1 šaltinis':'';q('map-note').hidden=!q('map-note').textContent;
  }
  function strike(d,r,k){const e=d?.expiries.find(a=>a[0]===target());q('strike-title').textContent='Strike · '+(target()||'pasirink galiojimą');q('strike-list').replaceChildren();if(!e){q('selected').textContent='N/A · nėra šio galiojimo išklotinės.';return;}
   const value=e[k+2];q('selected').textContent=labels[k]+' '+(value[0]===null?'N/A':fmt(value[0]/100)+' mln. USD')+' · '+(value[1]===null?'':'± '+fmt(value[1]/100)+' mln. USD · ')+e[1]+' grupės';const rs=e[8].filter(x=>x[k+2][0]!==null).sort((a,b)=>Math.abs(b[k+2][0])-Math.abs(a[k+2][0])).slice(0,12).sort((a,b)=>a[0]-b[0]),max=Math.max(1,...rs.map(x=>Math.abs(x[k+2][0])));
@@ -239,16 +272,16 @@
   if(!rows.length){q('coverage').textContent=lastError?'SPX duomenys nepasiekiami.':'Įkeliama…';return;}
   for(const o of baseEl.options)o.textContent=o.value;
   const r=rows.find(x=>x[0]===selected());if(!r){q('coverage').textContent='N/A · nėra šios SPX datos';q('day-chart').innerHTML='';q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent='N/A';q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;q('total').replaceChildren();for(const k of ['price-chart','expiry-chart','history-chart','map'])q(k).innerHTML='';q('selected').textContent='N/A';q('strike-list').replaceChildren();return;}
-  request(r);const d=doc(r),k=metric(),i=rows.indexOf(r),prefix=rows.slice(Math.max(0,i-29),i+1);if(!d)requestKeys(r);requestAnchorKeys(r);
-  q('coverage').textContent=r[0]+(r[4]==='matched'?'':r[4]==='single'?' · nepilna aprėptis 1/2':' · nesuderinta kainos bazė · Greeks N/A');q('price-value').textContent=fmt(r[1]);price(prefix,r,d);renderDay(r);positionMap(d,r,k);
+  request(r);const d=doc(r),k=metric(),i=rows.indexOf(r),prefix=rows.slice(Math.max(0,i-29),i+1);if(!d){requestKeys(r);requestRootGrid(r);}const mapDoc=d||rootGridDoc(r);requestAnchorKeys(r);
+  q('coverage').textContent=r[0]+(r[4]==='matched'?'':r[4]==='single'?' · nepilna aprėptis 1/2':' · nesuderinta kainos bazė · Greeks N/A');q('price-value').textContent=fmt(r[1]);price(prefix,r,d);renderDay(r);positionMap(mapDoc,r,k);
   cards(q('total'),[['Bendras GEX',m(r[6][0])+' mln. USD',r[6][1]===null?'':('± '+m(r[6][1]))],['Hedge · kitos sesijos scenarijus',m(r[11][0])+' mln. USD','SPX +1 % · IV +1 p. p.']]);
-  q('expiry-title').textContent='Būsimi galiojimai · '+labels[k];const ex=d?.expiries||[],points=ex.map(e=>[e[0],e[k+2][0]===null?null:e[k+2][0]/100]),j=points.findIndex(e=>e[0]===target()),start=j>=10?Math.min(j-5,points.length-10):0,shown=points.slice(Math.max(0,start),Math.max(0,start)+10);
+  q('expiry-title').textContent='Būsimi galiojimai · '+labels[k];const ex=mapDoc?.expiries||[],points=ex.map(e=>[e[0],e[k+2][0]===null?null:e[k+2][0]/100]),j=points.findIndex(e=>e[0]===target()),start=j>=10?Math.min(j-5,points.length-10):0,shown=points.slice(Math.max(0,start),Math.max(0,start)+10);
   q('expiry-note').textContent='Pozicijos pagal '+r[0]+', ne ateities rinkos duomenys.';bars(q('expiry-chart'),shown,target(),'cs-expiry');q('expiry-range').textContent=shown.length?shown[0][0]+' – '+shown.at(-1)[0]+' · '+shown.length+'/'+points.length+' galiojimų · mln. USD. Bakstelėk datą.':'N/A · šiai dienai tiksli galiojimų išklotinė dar nepaskelbta.';
-  strike(d,r,k);bars(q('history-chart'),prefix.map(x=>[x[0],x[k+6][0]===null?null:x[k+6][0]/1e6]),r[0],'cs-day');q('history-meta').textContent='Bendra '+labels[k]+' būsena · '+prefix[0][0]+' – '+r[0]+' · '+prefix.length+' ses. · mln. USD';
+  strike(mapDoc,r,k);bars(q('history-chart'),prefix.map(x=>[x[0],x[k+6][0]===null?null:x[k+6][0]/1e6]),r[0],'cs-day');q('history-meta').textContent='Bendra '+labels[k]+' būsena · '+prefix[0][0]+' – '+r[0]+' · '+prefix.length+' ses. · mln. USD';
  }
  function click(e){const g=e.target.closest?.('[data-cs-expiry],[data-cs-day]');if(!g)return;const d=g.dataset.csExpiry||g.dataset.csDay;if(g.dataset.csExpiry){targetEl.value=d;targetChosen=true;renderTarget(baseEl.value,availableBase(baseEl.value));}else if(Array.from(baseEl.options).some(o=>o.value===d)){baseChosenByUser=true;baseEl.value=d;renderBase();}}
  for(const id of ['expiry-chart','history-chart','map']){q(id).addEventListener('click',click);q(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click(e);}});}q('metric').addEventListener('change',render);
- async function refresh(){if(loading)return;loading=true;try{const [d,i]=await Promise.all([fetchJSON('data/spx-combined.json'),fetchJSON('data/spx-combined-index.json')]);if(!validDaily(d)||!validIndex(i))throw Error('schema');rows=d.rows;index=i.entries;lastError=false;try{const k=await fetchJSON('data/model-levels-index.json');if(validKeyIndex(k))keyIndex=k.entries.filter(e=>keyGenerations[e.series]);}catch{}}catch(e){lastError=true;}finally{loading=false;render();}}
+ async function refresh(){if(loading)return;loading=true;try{const [d,i]=await Promise.all([fetchJSON('data/spx-combined.json'),fetchJSON('data/spx-combined-index.json')]);if(!validDaily(d)||!validIndex(i))throw Error('schema');rows=d.rows;index=i.entries;lastError=false;try{const k=await fetchJSON('data/model-levels-index.json');if(validKeyIndex(k))keyIndex=k.entries.filter(e=>keyGenerations[e.series]);}catch{}try{const z=await fetchJSON('data/expiry-strikes-index.json');if(validRootGridIndex(z))rootGridIndex=z.entries.filter(e=>keyGenerations[e.series]);}catch{}}catch(e){lastError=true;}finally{loading=false;render();}}
  root.classList.add('combined-spx');panel.hidden=false;document.getElementById('tab-greeks').textContent='SPX';document.getElementById('tab-tradefinder').textContent='Trade';
  document.addEventListener('spxcombinedview',render);document.getElementById('daily-box').addEventListener('tabview',render);
  refresh();setInterval(()=>{if(!document.hidden)refresh();},300000);
