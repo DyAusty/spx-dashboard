@@ -1428,11 +1428,11 @@ test('Simple shell remains unavailable, no fabricated clock, recommendation or p
  assert.match(panel,/Kitas patikrinimas/);assert.doesNotMatch(panel,/BUY CALL|BUY PUT|\d+\s*%/);
  assert.equal(n['#panel-simple'].hidden,true);
  const base=n['#base-date'].value,target=n['#target-date'].value;
- n['#tab-decision'].click();n['#tab-simple'].click();
- assert.equal(n['#panel-simple'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
- assert.equal(n['#tab-simple']['aria-pressed'],'true');
- n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-decision'].hidden,false);
- chooseAnalysis(n,'history');n['#tab-simple'].click();n['#simple-details'].click();assert.equal(n['#panel-history'].hidden,false);
+ n['#tab-decision'].click();n['#tab-tradefinder'].click();
+ assert.equal(n['#panel-simple'].hidden,false);assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
+ assert.equal(n['#tab-tradefinder']['aria-pressed'],'true');
+ n['#tab-tradefinder'].click();n['#simple-details'].click();assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
+ chooseAnalysis(n,'history');n['#tab-tradefinder'].click();n['#simple-details'].click();assert.equal(n['#panel-history'].hidden,true);assert.equal(n['#panel-simple'].hidden,false);
  assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);
 });
 
@@ -1456,23 +1456,23 @@ test('Simple independent horizons keep all synthetic alternatives, targets and u
  for(const t of ['DEMO · BUY CALL','DEMO · BUY PUT','DEMO · DEBIT SPREAD','2026-12-29T21:00:00Z','2026-12-31T21:00:00Z','2026-12-29T20:45:00Z','Trūksta patvirtintos imties.','Laukti · 0 rodomų','Sandorio nėra · 0 rodomų'])assert.ok(demo.includes(t),t);
  assert.doesNotMatch(demo,/\d+\s*%/);
  x.renderSimpleGroups({...simpleSynthetic,mode:'actual'});assert.equal(n['#simple-groups'].innerHTML,empty);
- x.renderSimpleGroups(simpleSynthetic);n['#tab-simple'].click();assert.equal(n['#simple-groups'].innerHTML,empty);
+ x.renderSimpleGroups(simpleSynthetic);n['#tab-tradefinder'].click();assert.equal(n['#simple-groups'].innerHTML,empty);
 });
 
 const privateSimpleFixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/simple-collection-synthetic.json'),'utf8'));
 const localSimpleFile=v=>({size:100,text:async()=>JSON.stringify(v)});
 test('Simple private collection binds exact NY date, retains independent horizons and never promotes research',async()=>{
  const x=setup(),n=x.nodes;await x.ok(data);n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#target-date'].value='2027-01-03';n['#target-date'].change();
- n['#tab-simple'].click();assert.equal(await x.loadSimpleFile(localSimpleFile(privateSimpleFixture)),true);
+ n['#tab-tradefinder'].click();assert.equal(await x.loadSimpleFile(localSimpleFile(privateSimpleFixture)),true);
  assert.match(n['#simple-time'].textContent,/2026-12-24 11:00 NY/);assert.match(n['#simple-mode'].textContent,/Privatus tyrimas/);
  let v=n['#simple-groups'].innerHTML;assert.match(v,/0 patvirtintų · 2 tyr\./);assert.match(v,/Hipotezė aukštyn · near-call/);assert.match(v,/Hipotezė žemyn · swing-put/);assert.match(v,/custom-study/);assert.match(v,/2027-01-22T21:00:00\+00:00/);assert.doesNotMatch(v,/BUY CALL|BUY PUT|\d+\s*%/);
  n['#target-date'].value='2027-01-04';n['#target-date'].change();v=n['#simple-groups'].innerHTML;assert.match(v,/near-call/);assert.doesNotMatch(v,/custom-study/);assert.match(v,/Pasirinktai datai nėra/);
  n['#base-date'].value='2026-12-21';n['#base-date'].change();assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);assert.match(n['#simple-reason'].textContent,/nesutampa/);
  n['#base-date'].value='2026-12-24';n['#base-date'].change();assert.match(n['#simple-groups'].innerHTML,/near-call/);
- n['#simple-details'].click();n['#tab-simple'].click();assert.match(n['#simple-groups'].innerHTML,/near-call/);x.clearSimpleFile();assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);
+ n['#simple-details'].click();n['#tab-tradefinder'].click();assert.match(n['#simple-groups'].innerHTML,/near-call/);x.clearSimpleFile();assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);
 });
 test('Simple private collection rejects unsafe fields, counts, identity, version and stale async file reads',async()=>{
- const x=setup(),n=x.nodes;await x.ok(data);n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#tab-simple'].click();
+ const x=setup(),n=x.nodes;await x.ok(data);n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#tab-tradefinder'].click();
  for(const mutate of [c=>c.schema_version=2,c=>c.groups[1].eligible_count=1,c=>c.groups[1].research_count=1,c=>c.groups[1].targets[0].target='2026-12-29T21:00:00+00:00',c=>c.groups[1].targets[0].research_records[0].action='BUY CALL',c=>c.groups[1].targets[0].research_records[0].private_portfolio='X',c=>c.groups[1].targets[0].research_records[0].valid_until='2026-02-31T12:00:00+00:00',c=>c.groups[1].targets[0].research_records[1].plan_sha256=c.groups[1].targets[0].research_records[0].plan_sha256]){
   const c=structuredClone(privateSimpleFixture);mutate(c);assert.equal(await x.loadSimpleFile(localSimpleFile(c)),false);assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);
  }
@@ -1482,7 +1482,7 @@ test('Simple private collection rejects unsafe fields, counts, identity, version
 });
 
 test('Simple detail matches exact local research identity and preserves unrelated global target and return',async()=>{
- const x=setup(),n=x.nodes;await x.ok(data);n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#target-date'].value='2027-01-03';n['#target-date'].change();n['#tab-simple'].click();
+ const x=setup(),n=x.nodes;await x.ok(data);n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#target-date'].value='2027-01-03';n['#target-date'].change();n['#tab-tradefinder'].click();
  assert.equal(await x.loadSimpleFile(localSimpleFile(privateSimpleFixture)),true);
  const [a,b]=privateSimpleFixture.groups[1].targets[0].research_records;
  assert.equal(x.openSimpleDetail('0'.repeat(64)),false);
@@ -1494,10 +1494,10 @@ test('Simple detail matches exact local research identity and preserves unrelate
  assert.match(n['#simple-groups'].innerHTML,/data-horizon="next_session" open/);assert.match(n['#simple-groups'].innerHTML,new RegExp('class="simple-candidate" open><summary>[^<]*'+a.candidate_id));
  assert.equal(x.openSimpleDetail(b.plan_sha256),true);assert.ok(n['#simple-detail-record'].innerHTML.includes(b.decision_id));assert.equal(n['#target-date'].value,'2027-01-03');
  n['#target-date'].value='2027-01-04';n['#target-date'].change();assert.equal(n['#simple-detail-context'].hidden,true);
- n['#tab-simple'].click();assert.doesNotMatch(n['#simple-groups'].innerHTML,/simple-candidate" open/);
+ n['#tab-tradefinder'].click();assert.doesNotMatch(n['#simple-groups'].innerHTML,/simple-candidate" open/);
  const custom=privateSimpleFixture.groups[4].targets[0].research_records[0];assert.equal(x.openSimpleDetail(custom.plan_sha256),false);
  assert.equal(x.openSimpleDetail(a.plan_sha256),true);n['#base-date'].value='2026-12-21';n['#base-date'].change();assert.equal(n['#simple-detail-context'].hidden,true);
- n['#tab-simple'].click();assert.equal(x.openSimpleDetail(a.plan_sha256),false);
+ n['#tab-tradefinder'].click();assert.equal(x.openSimpleDetail(a.plan_sha256),false);
 });
 
 

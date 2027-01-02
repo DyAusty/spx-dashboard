@@ -88,10 +88,25 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    if(fs.existsSync(path.join(root,'data/model-levels-index.json'))){const idx=JSON.parse(fs.readFileSync(path.join(root,'data/model-levels-index.json'))),e=idx.entries.find(e=>e.series==='SPX'&&e.dates.includes(actual.at(-1).date));assert.ok(e);const part=JSON.parse(fs.readFileSync(path.join(root,e.file))),r=part.rows.find(r=>r[0]===actual.at(-1).date);await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi '+r[2].length+' lygiai');assert.equal(await page.locator('#base-date').inputValue(),r[0]);}
    assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-history').isVisible(),false);
    const simpleBase=await page.locator('#base-date').inputValue(),simpleTarget=await page.locator('#target-date').inputValue();
-   await page.locator('#tab-simple').click();await waitText(page,'#simple-action','Nepakanka duomenų');
+   await page.locator('#tab-tradefinder').click();
+   const simpleStrategies=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
+   if(simpleStrategies.version===2){
+    await page.locator('#base-date').selectOption(simpleStrategies.adaptive.as_of);
+    await waitText(page,'#simple-action','Sandorio nėra');
+    await waitText(page,'#simple-public-results',simpleStrategies.adaptive.available+'/'+simpleStrategies.adaptive.expected+' istorinių sesijų');
+    assert.equal(await page.locator('#strategy-families .strategy-row').count(),simpleStrategies.adaptive.strategies.length);
+    await waitText(page,'#simple-model-context','SPY dienos modelis:');
+    const other=await page.locator('#base-date option').first().getAttribute('value');
+    await page.locator('#base-date').selectOption(other);
+    await waitText(page,'#simple-action','Nepakanka duomenų');
+    assert.equal(await page.locator('#simple-public-results').textContent(),'');
+    await page.locator('#base-date').selectOption(simpleBase);await page.locator('#target-date').fill(simpleTarget);
+   }
+   const exactSimple=simpleStrategies.version===2&&simpleBase===simpleStrategies.adaptive.as_of;
+   await waitText(page,'#simple-action',exactSimple?'Sandorio nėra':'Nepakanka duomenų');
    assert.equal(await page.locator('#panel-flow').isVisible(),false);assert.equal(await page.locator('#panel-simple').isVisible(),true);
    assert.ok(await page.locator('#simple-action').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'Simple action below fold');
-   await waitText(page,'#simple-time','Nėra patvirtinto laiko');await waitText(page,'#simple-next','Patikrinti SPY');
+   await waitText(page,'#simple-time',exactSimple?simpleBase:'Nėra patvirtinto laiko');await waitText(page,'#simple-next','Patikrinti SPY');
    assert.doesNotMatch(await page.locator('#panel-simple').textContent(),/BUY CALL|BUY PUT|\d+\s*%/);await fit(page);
    assert.equal(await page.locator('#simple-groups').isVisible(),false);
    await page.locator('#risk-lab summary').click();
@@ -119,9 +134,9 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.equal(requests.filter(u=>u.includes('simple')||u.includes('decision')).length,0);
    await page.evaluate(()=>renderSimpleGroups());await waitText(page,'#simple-groups','N/A · 0 rodomų');
    assert.equal(await page.locator('.simple-import').isVisible(),false);assert.equal(await page.locator('input[type=file]').count(),0);
-   await openAnalysis(page,'flow');await page.locator('#tab-simple').click();
-   await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-flow').isVisible(),true);
-   await page.locator('#tab-decision').click();await page.locator('#tab-simple').click();await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-decision').isVisible(),true);
+   await openAnalysis(page,'flow');await page.locator('#tab-tradefinder').click();
+   await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-flow').isVisible(),false);
+   await page.locator('#tab-decision').click();await page.locator('#tab-tradefinder').click();await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-decision').isVisible(),false);
    assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);await openAnalysis(page,'flow');
 
    assert.equal(await page.locator('#expiry-chart rect').count(),actual.at(-1).expiry.buckets.filter(x=>x.modeled_rows>0).length);assert.equal(await page.locator('#expiry-manual').getAttribute('open'),null);
@@ -241,13 +256,13 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    assert.equal(await page.locator('#tab-vix').count(),0);assert.equal(await page.locator('#panel-vix').isVisible(),false);assert.ok(requests.some(url=>url.includes('/data/vol-context.json')));await fit(page);
    await page.locator('#tab-decision').click();await page.locator('#target-date').fill(actual[0].forward.target.slice(0,10));await waitText(page,'#decision-ladder-amount','NET');await waitText(page,'#decision-ladder-status','Direction uncertain');assert.equal(await page.locator('#decision-ladder-action').textContent(),'NO TRADE');await waitText(page,'#decision-ladder-reason','Direction unresolved. Verify dealer-side evidence');assert.equal(await page.locator('#detail-research').getAttribute('open'),null);assert.ok(await page.locator('#decision-ladder-action').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'decision action below first screen');await fit(page);await page.locator('#target-next').click();await waitText(page,'#decision-ladder-amount','N/A');await waitText(page,'#decision-ladder-reason','No calculated target. Wait for the matching aggregate.');assert.equal(await page.locator('#decision-ladder-coverage').textContent(),'');await page.locator('#target-prev').click();await waitText(page,'#decision-ladder-amount','NET');await waitText(page,'#decision-ladder-reason','Direction unresolved. Verify dealer-side evidence');assert.equal(await page.locator('#support-illustration svg').count(),0);await page.locator('#support-illustration-toggle').click();await waitText(page,'#support-illustration','SYNTHETIC ILLUSTRATION ONLY');assert.equal(await page.locator('#support-illustration svg').count(),2);assert.equal(await page.locator('#support-illustration .teaching-action').count(),2);const boxes=await page.locator('#support-illustration .teaching-card').evaluateAll(nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,bottom:r.bottom,width:r.width}}));if((await page.viewportSize()).width<=540){assert.ok(boxes[1].y>=boxes[0].bottom,'mobile illustrations must stack');assert.ok(boxes.every(b=>b.width>0&&b.x+b.width<=390),'mobile diagram overflow');}await fit(page);await page.locator('#target-next').click();assert.equal(await page.locator('#support-illustration svg').count(),0);assert.equal(await page.locator('#support-illustration-toggle').getAttribute('aria-expanded'),'false');await page.locator('#target-prev').click();await page.locator('#support-illustration-toggle').click();await page.locator('#base-next').click();assert.equal(await page.locator('#support-illustration svg').count(),0);await page.locator('#base-prev').click();await page.locator('#detail-research > summary').click();await page.locator('#decision-mode').selectOption('aligned');await waitText(page,'#decision-result','NO TRADE');await page.locator('#zone-mode').selectOption('above');await waitText(page,'#zone-result','NO TRADE');await page.locator('#wall-mode').selectOption('synthetic');await waitText(page,'#wall-source','SYNTHETIC EXAMPLE');const decisionBefore=await page.locator('#decision-ladder-amount').textContent();await page.locator('#payoff-range-choice').click();await waitText(page,'#payoff-metrics','710');await waitText(page,'#payoff-cost','Includes 10 estimated costs per strategy unit; break-even and P/L are net of those costs.');assert.ok(await page.locator('#payoff-cost').isVisible());await waitText(page,'#payoff-teaching-gate','rich relative IV');assert.equal(await page.locator('#payoff-range-choice').getAttribute('aria-pressed'),'true');await page.locator('#payoff-expansion-choice').click();await waitText(page,'#payoff-teaching-gate','both premiums and costs');assert.equal(await page.locator('#payoff-mode').inputValue(),'long_straddle');assert.equal(await page.locator('#payoff-chart').count(),1);assert.equal(await page.locator('#decision-ladder-amount').textContent(),decisionBefore);assert.match(await page.locator('#payoff-teaching-gate').textContent(),/SYNTHETIC · NO TRADE/);await fit(page);
    await page.locator('#tab-tradefinder').click();
-   assert.deepEqual(await page.locator('#dashboard-tabs button').allTextContents(),['Paprastai','Greeks','Decisions','Trade finder']);assert.equal(await page.locator('#analysis-modes').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder #strategy-auto').count(),1);
+   assert.deepEqual(await page.locator('#dashboard-tabs button').allTextContents(),['Greeks','Decisions','Trade']);assert.equal(await page.locator('#analysis-modes').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder #strategy-auto').count(),1);
    const strategyTables=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
    await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');
    if(strategyTables.version===2){const prior=await page.locator('#base-date').inputValue(),asof=strategyTables.adaptive.as_of;await page.locator('#base-date').selectOption(asof);await waitText(page,'#trade-current-research','Tyrimui, ne signalas');const earlier=await page.locator('#base-date option').first().getAttribute('value');if(earlier!==asof){await page.locator('#base-date').selectOption(earlier);await waitText(page,'#trade-current-research','atranka: N/A');assert.doesNotMatch(await page.locator('#trade-current-research').textContent(),/DTE mediana/);}await page.locator('#base-date').selectOption(prior);}
-   await page.locator('#strategy-research-archive > summary').click();
+   if(await page.locator('#strategy-research-archive').getAttribute('open')===null)await page.locator('#strategy-research-archive > summary').click();
    assert.equal(await page.locator('#strategy-archive').getAttribute('open'),null);
-   if(strategyTables.version===2){await waitText(page,'#strategy-families','Geriausios pagrįstos galimybės');await waitText(page,'#strategy-families','Sandorio nėra · 0 kontraktų');assert.ok(await page.locator('#strategy-families details').count());}else await waitText(page,'#strategy-families','Krypties tęsinys');
+   if(strategyTables.version===2){await page.locator('#base-date').selectOption(strategyTables.adaptive.as_of);await waitText(page,'#strategy-families','Tiriamos laikymo trukmės');await waitText(page,'#simple-action','Sandorio nėra');assert.equal(await page.locator('#strategy-families .strategy-row').count(),strategyTables.adaptive.strategies.length);}else await waitText(page,'#strategy-families','Krypties tęsinys');
    await page.locator('#strategy-archive > summary').click();
    assert.equal(await page.locator('#strategy-auto-rows .strategy-row').count(),strategyTables.cohorts.length);
    assert.equal(await page.locator('#strategy-auto .strategy-cell').count(),strategyTables.cohorts.length*3);
@@ -439,6 +454,7 @@ test('DVS028d real historical same-generation selection, isolation and exact tar
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 });
 
+
 test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY trade separation',async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
  try{browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
@@ -448,9 +464,43 @@ test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY tr
     await waitText(page,'#cs-coverage','2026-12-31');await waitText(page,'#cs-expiry-range','55 galiojimų');assert.equal(await page.locator('#tab-greeks').textContent(),'SPX');assert.equal(await page.locator('#daily-box').isVisible(),false);assert.equal(await page.locator('#combined-spx-view').isVisible(),true);assert.match(await page.locator('#cs-total').textContent(),/1.?993,41/);assert.ok(await page.locator('#cs-price-chart path').count()>0);assert.ok(await page.locator('#cs-map [data-cs-expiry]').count()>0);assert.ok(await page.locator('#cs-history-chart [data-cs-day]').count()===30);
     await page.locator('#cs-expiry-chart [data-cs-expiry="2027-01-04"]').click();await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');assert.ok(await page.locator('#cs-strike-list > div').count()>0);const first=await page.locator('#cs-strike-list').textContent();
     await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#cs-selected','1 989,57');assert.notEqual(await page.locator('#cs-strike-list').textContent(),first);await fit(page);
-    await page.locator('#tab-tradefinder').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);await page.locator('#tab-greeks').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),true);
+    await page.locator('#tab-tradefinder').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-simple').isVisible(),true);
+    assert.deepEqual(await page.locator('#dashboard-tabs button:visible').allTextContents(),['SPX','Trade']);
+    const strategies=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
+    if(strategies.version===2){await page.locator('#base-date').selectOption(strategies.adaptive.as_of);await waitText(page,'#simple-action','Sandorio nėra');await waitText(page,'#simple-public-results',strategies.adaptive.available+'/'+strategies.adaptive.expected+' istorinių sesijų');assert.equal(await page.locator('#strategy-families .strategy-row').count(),strategies.adaptive.strategies.length);await waitText(page,'#simple-model-context','SPY dienos modelis:');await fit(page);
+     const earlier=await page.locator('#base-date option').first().getAttribute('value');await page.locator('#base-date').selectOption(earlier);await waitText(page,'#simple-action','Nepakanka duomenų');assert.equal(await page.locator('#simple-public-results').textContent(),'');assert.equal(await page.locator('#strategy-families .strategy-row').count(),0);await page.locator('#base-date').selectOption(strategies.adaptive.as_of);await waitText(page,'#simple-action','Sandorio nėra');}
+    await page.locator('#tab-greeks').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),true);assert.equal(await page.locator('#panel-tradefinder').isVisible(),false);
     await page.locator('#base-date').selectOption('2024-12-31');await waitText(page,'#cs-coverage','nepilna aprėptis 1/2');await waitText(page,'#cs-expiry-range','galiojimų');await fit(page);assert.deepEqual(errors,[]);
    }finally{await context.close();}
+ }
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test('Trade unified mobile and desktop, automatic exact-date research and source outage',async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+ try{browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
+ const strategy=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));assert.equal(strategy.version,2);const a=strategy.adaptive;
+ for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
+  const context=await browser.newContext(opts);
+  try{
+   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(url);await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');
+   await page.waitForFunction(d=>Array.from(document.querySelector('#base-date').options).some(o=>o.value===d),a.as_of);
+   await page.locator('#base-date').selectOption(a.as_of);
+   await page.locator('#tab-tradefinder').click();await waitText(page,'#simple-action','Sandorio nėra');
+   assert.deepEqual(await page.locator('#dashboard-tabs button:visible').allTextContents(),['SPX','Trade']);
+   assert.equal(await page.locator('#panel-simple').isVisible(),true);assert.equal(await page.locator('#strategy-auto').isVisible(),true);
+   assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder .trade-finder').isVisible(),false);
+   await waitText(page,'#simple-public-results',a.available+'/'+a.expected+' istorinių sesijų');assert.equal(await page.locator('#strategy-families .strategy-row').count(),a.strategies.length);
+   await waitText(page,'#simple-model-context','SPY dienos modelis:');assert.equal(await page.locator('input[type=file]').count(),0);
+   assert.ok(await page.locator('#simple-action').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'decision should be visible before charts');
+   await fit(page);const earlier=await page.locator('#base-date option').first().getAttribute('value');
+   await page.locator('#base-date').selectOption(earlier);await waitText(page,'#simple-action','Nepakanka duomenų');assert.equal(await page.locator('#simple-public-results').textContent(),'');assert.equal(await page.locator('#strategy-families .strategy-row').count(),0);
+   await page.locator('#base-date').selectOption(a.as_of);await waitText(page,'#simple-action','Sandorio nėra');
+   await page.route('**/data/strategy-results.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.reload();
+   await waitText(page,'#strategy-auto-status','nepasiekiama');await page.locator('#tab-tradefinder').click();await waitText(page,'#simple-reason','suvestinė nepasiekiama');assert.equal(await page.locator('#strategy-families .strategy-row').count(),0);
+   await page.unroute('**/data/strategy-results.json');await page.reload();await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');await page.locator('#base-date').selectOption(a.as_of);await page.locator('#tab-tradefinder').click();await waitText(page,'#simple-action','Sandorio nėra');assert.deepEqual(errors,[]);
+  }finally{await context.close();}
  }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 });

@@ -69,7 +69,7 @@
  function click(e){const g=e.target.closest?.('[data-cs-expiry],[data-cs-day]');if(!g)return;const d=g.dataset.csExpiry||g.dataset.csDay;if(g.dataset.csExpiry){targetEl.value=d;targetChosen=true;renderTarget(baseEl.value,availableBase(baseEl.value));}else if(Array.from(baseEl.options).some(o=>o.value===d)){baseChosenByUser=true;baseEl.value=d;renderBase();}}
  for(const id of ['expiry-chart','history-chart','map']){q(id).addEventListener('click',click);q(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click(e);}});}q('metric').addEventListener('change',render);
  async function refresh(){if(loading)return;loading=true;try{const [d,i]=await Promise.all([fetchJSON('data/spx-combined.json'),fetchJSON('data/spx-combined-index.json')]);if(!validDaily(d)||!validIndex(i))throw Error('schema');rows=d.rows;index=i.entries;lastError=false;}catch(e){lastError=true;}finally{loading=false;render();}}
- root.classList.add('combined-spx');panel.hidden=false;document.getElementById('tab-greeks').textContent='SPX';document.getElementById('tab-tradefinder').textContent='Trade finder · SPY';
+ root.classList.add('combined-spx');panel.hidden=false;document.getElementById('tab-greeks').textContent='SPX';document.getElementById('tab-tradefinder').textContent='Trade';
  document.addEventListener('spxcombinedview',render);document.getElementById('daily-box').addEventListener('tabview',render);
  refresh();setInterval(()=>{if(!document.hidden)refresh();},300000);
 })();
