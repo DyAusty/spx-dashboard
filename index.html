@@ -3317,11 +3317,11 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   }));
   const values=rows.slice(start,i+1).map(r=>flow?r[1+k]:r[3+k][0]===null?null:r[3+k][0]/1e6);
   const max=Math.max(0.000001,...values.filter(Number.isFinite).map(Math.abs)),w=600/values.length;
-  const plot=q('plot'),stale=!!signedSpy&&rows.slice(start,i+1).some(r=>effectiveRate(r[0])?.[1]==='one_calendar_day_stale_sensitivity');plot.setAttribute('aria-label',labels[k]+' · '+values.length+' ses.'+(stale?' · pažymėta senesnė prielaida':''));
+  const plot=q('plot'),stale=!!signedSpy&&rows.slice(start,i+1).some(r=>staleRate(effectiveRate(r[0])));plot.setAttribute('aria-label',labels[k]+' · '+values.length+' ses.'+(stale?' · pažymėta senesnė prielaida':''));
   plot.innerHTML='<path d="M0 60H600" stroke="#587090"/>'+values.map((v,j)=>{
    if(v===null)return '';
    const h=Math.abs(v)*56/max;
-   const rr=signedSpy?effectiveRate(rows[start+j][0]):null,marked=rr?.[1]==='one_calendar_day_stale_sensitivity';
+   const rr=signedSpy?effectiveRate(rows[start+j][0]):null,marked=staleRate(rr);
    return '<rect x="'+(j*w+w*.09)+'" y="'+(v<0?60:60-h)+'" width="'+(w*.82)+'" height="'+h+'" fill="'+(flow?'#84baff':v<0?'#f68e84':'#52cdb6')+'"'+(rr?' data-rate-mode="'+rr[1]+'"':'')+(marked?' stroke="#f5c46b" stroke-width="2" stroke-dasharray="3 2"':'')+'><title>'+rows[start+j][0]+' · '+fmt(v)+(rr?' · '+rateLabel(rr):'')+'</title></rect>';
   }).join('');
   q('span').textContent=labels[k]+' · '+rows[start][0]+' – '+row[0]+' · '+values.length+' ses. · '+(flow?'vnt.':'mln. USD')+(signedSpy?' · '+values.filter(Number.isFinite).length+'/'+values.length+' su reikšme':'')+(stale?' · geltonas kontūras: senesnė prielaida':'');
@@ -3500,9 +3500,11 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  }
 
  // Rate repricing is a distinct, optional conditional source. Frozen signed rows remain untouched.
+ function rateAge(row){return (Date.parse(row[0])-Date.parse(row[3]))/86400000;}
+ function staleRate(row){return !!row&&row[1]!=='strict_prior_date';}
  function rateLabel(row){
-  const n=(row[4]*100).toLocaleString('lt-LT',{minimumFractionDigits:2,maximumFractionDigits:2});
-  return n+' % · '+(row[1]==='strict_prior_date'?'ankstesnės dienos palūkanų kontekstas':'vieną dieną senesnė prielaida');
+  const n=(row[4]*100).toLocaleString('lt-LT',{minimumFractionDigits:2,maximumFractionDigits:2}),extra=rateAge(row)-1;
+  return n+' % · '+(row[1]==='strict_prior_date'?'ankstesnės dienos palūkanų kontekstas':row[1]==='one_calendar_day_stale_sensitivity'?'vieną dieną senesnė prielaida':extra+' d. senesnė prielaida');
  }
  function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
  function validateRates(p,prior){
@@ -3510,7 +3512,8 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   ok(p&&Object.keys(p).sort().join(',')==='generation_start,group_unit_usd,kind,metrics,rows,schema_version,series,unit_usd'&&p.kind==='public_spy_rate_repricing'&&p.schema_version===1&&p.series==='SPY'&&p.generation_start===groupStart.SPY&&p.unit_usd===1&&p.group_unit_usd===10000&&same(p.metrics,spyMetrics)&&Array.isArray(p.rows)&&p.rows.length>0&&p.rows.length<=5000);
   for(const [i,row] of p.rows.entries()){
    ok(Array.isArray(row)&&row.length===7);const [d,mode,obs,vintage,rate,s,g]=row;
-   ok(validDay(d)&&validDay(obs)&&validDay(vintage)&&obs<=vintage&&usd(rate)&&Math.abs(rate)<1&&(!i||d>p.rows[i-1][0])&&['strict_prior_date','one_calendar_day_stale_sensitivity'].includes(mode)&&(Date.parse(d)-Date.parse(vintage))/86400000===(mode==='strict_prior_date'?1:2));
+   ok(validDay(d)&&validDay(obs)&&validDay(vintage)&&obs<=vintage&&usd(rate)&&Math.abs(rate)<1&&(!i||d>p.rows[i-1][0]));
+   const age=rateAge(row);ok(mode==='strict_prior_date'&&age===1||mode==='one_calendar_day_stale_sensitivity'&&age===2||mode==='older_prior_rate_sensitivity'&&age>=3&&age<=5);
    validateSpy({schema_version:1,kind:'public_spy_signed_daily_model',series:'SPY',generation_start:p.generation_start,unit_usd:1,metrics:p.metrics,rows:[s]},null);
    ok(s[0]===d&&s[2]===true&&s[3][2]>0&&Array.isArray(g)&&g[0]===d);
    const period=d.slice(0,7)+'-w'+(Math.floor((Number(d.slice(8))-1)/7)+1);

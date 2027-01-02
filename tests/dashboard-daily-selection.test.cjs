@@ -25,7 +25,7 @@ class Node{
  addEventListener(ev,fn){this[ev]=fn;}
  before(){}
 }
-function setup(payload=source(),spyFixture=null,rateFixture=null){
+function setup(payload=source(),spyFixture=null,rateFixture=null,levelFixtures={}){
  const ids='box state series metric expiry info content meta values plot span levels note coverage coverage-list'.split(' ');
  const nodes=Object.fromEntries(ids.map(k=>[k,new Node(k)]));
  const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick,spyCurrent=spyFixture,spyFail=false,rateCurrent=rateFixture,rateFail=false;
@@ -33,7 +33,7 @@ function setup(payload=source(),spyFixture=null,rateFixture=null){
   document:{getElementById:id=>nodes[id.slice(6)],querySelector:()=>new Node('panel'),createElement:()=>new Node('created'),body:{classList:{toggle(){}}},addEventListener(){},hidden:false},
   Option:function(s,v){this.value=v??s;this.textContent=s;},
   initBase(){this.dailyFeed.show(date.value)},renderBase(){this.dailyFeed.show(date.value)},
-  fetch:async(url)=>{if(url==='data/spy-rate-repricing.json')return !rateCurrent||rateFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(rateCurrent)};if(url==='data/spy-model-daily.json')return !spyCurrent||spyFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(spyCurrent)};if(url==='data/model-levels-index.json'&&spyFixture)return {ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'),'utf8'))};if(url.startsWith('data/model-levels/')&&spyFixture){const file=path.join(__dirname,'..',url);if(fs.existsSync(file))return {ok:true,text:async()=>fs.readFileSync(file,'utf8')};return {ok:false};}return fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)};},crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
+  fetch:async(url)=>{if(url==='data/spy-rate-repricing.json')return !rateCurrent||rateFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(rateCurrent)};if(url==='data/spy-model-daily.json')return !spyCurrent||spyFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(spyCurrent)};if(levelFixtures[url])return {ok:true,text:async()=>levelFixtures[url],json:async()=>JSON.parse(levelFixtures[url])};if(url==='data/model-levels-index.json'&&spyFixture)return {ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'),'utf8'))};if(url.startsWith('data/model-levels/')&&spyFixture){const file=path.join(__dirname,'..',url);if(fs.existsSync(file))return {ok:true,text:async()=>fs.readFileSync(file,'utf8')};return {ok:false};}return fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)};},crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
  };
  // Bind top-level functions to the VM object regardless of strict mode.
  context.initBase=()=>context.dailyFeed.show(date.value);context.renderBase=context.initBase;
@@ -108,4 +108,28 @@ test('DVS028b exact rate overlay, stale marker, original group and outage fall c
  const wrong=structuredClone(rate);wrong.rows[1][6][2][0][0]-=0.01;await x.refreshRate(wrong);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(n.values.children.filter(v=>v.children[1].textContent==='N/A').length,7);assert.equal(n.expiry.children.length,36);
  await x.refreshRate(rate);assert.match(n.meta.textContent,/senesnė prielaida/);await x.refreshRate(rate,true);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(x.date.value,'2026-12-31');assert.doesNotMatch(n.plot.innerHTML,/data-rate-mode/);
  await x.refreshRate(rate);assert.match(n.meta.textContent,/senesnė prielaida/);x.select('SPY_flow');x.choose('2026-03-19');assert.equal(n.values.children.length,3);assert.doesNotMatch(n.meta.textContent,/prielaida/);
+});
+
+test('DVS028c synthetic older vintage age 3–5 only, same chart and stale benchmark exclusion',async()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/spy-model-daily.json'),'utf8'));
+ const rate=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/spy-rate-repricing.json'),'utf8'));
+ const day='2027-01-04',expiry='2027-01-15',period='2027-01-w1',file='data/model-levels/SPY-'+period+'.json';
+ const originalRow=[day,10,false,...Array.from({length:7},()=>[null,null,0,false]),[11]];p.rows.push(originalRow);
+ const exact=[day,10,true,...Array.from({length:7},()=>[10000,20000,5,false]),[11]];
+ const g=[day,null,[[100,10,...Array.from({length:7},()=>[null,null])]],[[expiry,10,...Array.from({length:7},()=>[null,null])]]];
+ const ng=[day,null,[[100,10,...Array.from({length:7},()=>[1,2])]],[[expiry,10,...Array.from({length:7},()=>[1,2])]]];
+ rate.rows.push([day,'older_prior_rate_sensitivity','2026-12-30','2026-12-31',.0446,exact,ng]);
+ const part={schema_version:1,kind:'public_daily_strike_expiry_groups',series:'SPY',generation_start:p.generation_start,period,unit_usd:10000,metrics:p.metrics,rows:[g]},raw=JSON.stringify(part);
+ const idx=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'),'utf8'));idx.entries.push({series:'SPY',period,file,bytes:Buffer.byteLength(raw),sha256:require('node:crypto').createHash('sha256').update(raw).digest('hex'),dates:[day]});
+ const fixtures={'data/model-levels-index.json':JSON.stringify(idx),[file]:raw};
+ const x=setup(source(),p,rate,fixtures);await x.settle();x.select('SPY');x.choose(day);const n=x.nodes,c=x.context;
+ for(let i=0;i<80&&!n.meta.textContent.includes('3 d. senesnė prielaida');i++)await new Promise(r=>setTimeout(r,5));
+ assert.match(n.meta.textContent,/4,46 % · 3 d. senesnė prielaida/);assert.match(n.values.textContent,/5\/10 kontr./);assert.match(n.levels.textContent,/1 \/ 1 lygių/);assert.match(n.plot.innerHTML,/data-rate-mode="older_prior_rate_sensitivity" stroke="#f5c46b"/);assert.match(n.span.textContent,/geltonas kontūras/);
+ assert.equal(c.dailyFeed.benchmarkRows(day).rows.find(r=>r.date===day).gamma,10000);assert.equal(c.dailyFeed.benchmarkRows('2027-01-05').rows.find(r=>r.date===day).gamma,null);
+ x.choose('2026-12-31');for(let i=0;i<80&&!n.meta.textContent.includes('vieną dieną senesnė');i++)await new Promise(r=>setTimeout(r,5));
+ assert.match(n.meta.textContent,/4,50 % · vieną dieną senesnė prielaida/);x.choose(day);
+ const bad=structuredClone(rate);bad.rows[2][3]='2026-12-29';bad.rows[2][2]='2026-12-29';
+ const y=setup(source(),p,bad,fixtures);await y.settle();y.select('SPY');y.choose(day);assert.match(y.nodes.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(y.nodes.values.children.filter(v=>v.children[1].textContent==='N/A').length,7);
+ const changed=structuredClone(rate);changed.rows[2][4]=.0447;await x.refreshRate(changed);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(x.date.value,day);
+ await x.refreshRate(rate);assert.match(n.meta.textContent,/3 d. senesnė prielaida/);await x.refreshRate(rate,true);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(x.date.value,day);assert.equal(n.expiry.children.length,2);
 });
