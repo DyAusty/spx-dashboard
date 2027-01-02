@@ -13,6 +13,7 @@
  async function fetchJSON(path){const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw Error(path);return r.json();}
  // Exact-date next-session scenario only: never draw a future observed price.
  const dayCache=new Map(),dayInflight=new Set(),dayFailures=new Map();
+ const observedCache=new Map(),observedInflight=new Set(),observedFailures=new Map();
  let dayMetric=0,dayPoint=null;
  const dayNames=['Gamma','Charm','Vanna','Expiry'];
  function validDaySurface(p,r){
@@ -27,6 +28,23 @@
  function fetchDay(r){
   const key=r[0];if(r[4]!=='matched'||dayCache.has(key)||dayInflight.has(key)||Date.now()-(dayFailures.get(key)||0)<300000)return;
   dayInflight.add(key);fetchJSON('data/spx-day-surface/'+key+'.json').then(p=>{if(!validDaySurface(p,r))throw Error('surface');dayCache.set(key,p);}).catch(()=>dayFailures.set(key,Date.now())).finally(()=>{dayInflight.delete(key);if(selected()===key)renderDay(r);});
+ }
+ function validObservedPath(o,p){
+  if(Date.now()<Date.parse(p.times.at(-1))||!o||!eq(Object.keys(o).sort(),['schema_version','kind','session','unit','interval_minutes','source_basis','bins'].sort())||o.schema_version!==1||o.kind!=='public_spx_observed_path'||o.session!==p.session||o.unit!=='SPX index points'||o.interval_minutes!==30||o.source_basis!=='archived SPX underlying-price observations; last eligible in interval'||!Array.isArray(o.bins)||o.bins.length!==p.times.length-2)return false;
+  return o.bins.every((b,i)=>Array.isArray(b)&&b.length===2&&b[0]===p.times[i+2]&&(b[1]===null||n(b[1])&&b[1]>0&&Math.abs(b[1]*100-Math.round(b[1]*100))<1e-6))&&o.bins.some(b=>b[1]!==null);
+ }
+ function fetchObservedPath(p,r){
+  const key=p.session;if(Date.now()<Date.parse(p.times.at(-1))||observedCache.has(key)||observedInflight.has(key)||Date.now()-(observedFailures.get(key)||0)<300000)return;
+  observedInflight.add(key);fetchJSON('data/spx-realized-path/'+key+'.json').then(o=>{if(!validObservedPath(o,p))throw Error('observed path');observedCache.set(key,o);}).catch(()=>observedFailures.set(key,Date.now())).finally(()=>{observedInflight.delete(key);if(selected()===r[0])renderDay(r);});
+ }
+ function observedLine(o,p,interval,left,w,Y){
+  let d='',pen=false,valid=0,marks='';
+  for(let i=0;i<o.bins.length;i++){
+   const v=o.bins[i][1],j=i+2;if(v===null){pen=false;continue;}
+   const x=left+(interval?j-1:j-.5)*w,y=Y(v);d+=(pen?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)+' ';pen=true;valid++;
+   marks+='<circle class="cs-observed-mark" cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="1.7" fill="#ffffff"><title>'+p.times[j].slice(11,16)+' • SPX '+fmt(v)+'</title></circle>';
+  }
+  return '<g id="cs-observed-price" data-points="'+valid+'" role="img" aria-label="SPX stebėta kaina, 30 min." pointer-events="none"><path d="'+d.trim()+'" fill="none" stroke="#101827" stroke-width="4.3" stroke-linejoin="round" stroke-linecap="round"/><path id="cs-observed-line" d="'+d.trim()+'" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>'+marks+'</g>';
  }
  const dayGradientCache=new Map();
  function dayRGB(value,scale,k){
@@ -61,28 +79,37 @@
   const p=dayCache.get(r[0]);fetchDay(r);
   if(!p||!validDaySurface(p,r)){q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent=dayInflight.has(r[0])?'Įkeliama…':'N/A';svg.innerHTML='';svg.setAttribute('hidden','');q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;return;}
   svg.removeAttribute('hidden');q('day-controls').hidden=false;
+  fetchObservedPath(p,r);const o=observedCache.get(p.session),observed=validObservedPath(o,p)?o:null;
   q('day-title').textContent='Dienos vaizdas · '+p.session+' · modelis';
   q('day-controls').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===dayMetric)));
   const idx=dayMetric,interval=idx===1,first=interval?2:1,cols=p.times.length-first,rowsN=p.spots.length,scale=Math.max(1,...p.cells.flatMap(row=>row.slice(first).map(c=>Math.abs(c[idx][0]??0))));
   const clock=j=>p.times[j].slice(11,16),timeLabel=j=>interval?clock(j-1)+'–'+clock(j):clock(j);
-  const left=9,right=519,top=22,w=510/cols,h=320/rowsN,gradient=dayGradient(p,idx,first,scale);
+  const left=9,right=519,plotTop=22,plotHeight=320,w=510/cols,gradient=dayGradient(p,idx,first,scale);
+  const modelLo=p.spots[0]-(p.spots[1]-p.spots[0])/2,modelHi=p.spots.at(-1)+(p.spots.at(-1)-p.spots.at(-2))/2;
+  const prices=observed?observed.bins.map(b=>b[1]).filter(n):[],pad=(modelHi-modelLo)*.025,lo=Math.min(modelLo,...prices.map(v=>v<modelLo?v-pad:v)),hi=Math.max(modelHi,...prices.map(v=>v>modelHi?v+pad:v));
+  const Y=v=>plotTop+(hi-v)*plotHeight/(hi-lo),top=Y(modelHi),modelHeight=Y(modelLo)-top,h=modelHeight/rowsN;
   const label=(x,y,t,anchor='start',size=13)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" fill="#dbe4f3">'+t+'</text>';
   let out='<defs><pattern id="day-uncertain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#e0e7f2" stroke-width=".7" opacity=".09"/></pattern></defs>';
-  if(gradient)out+='<image id="cs-day-gradient" x="'+left+'" y="'+top+'" width="510" height="320" href="'+gradient+'" preserveAspectRatio="none" pointer-events="none"/>';
+  if(gradient)out+='<image id="cs-day-gradient" x="'+left+'" y="'+top+'" width="510" height="'+modelHeight+'" href="'+gradient+'" preserveAspectRatio="none" pointer-events="none"/>';
   for(let i=0;i<rowsN;i++)for(let j=first;j<p.times.length;j++){ 
    const pair=p.cells[i][j][idx],y=top+(rowsN-i-1)*h,x=left+(j-first)*w;
    const val=pair[0],radius=pair[1],amb=val!==null&&Math.abs(val)<=radius;
    out+='<g data-surface-row="'+i+'" data-surface-column="'+j+'" class="cs-click"><rect x="'+x+'" y="'+y+'" width="'+(w+.15)+'" height="'+(h+.15)+'" fill="'+(gradient?'transparent':dayColor(val,scale,idx))+'"/>'+(amb?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#day-uncertain)"/>':'')+'<title>'+timeLabel(j)+' • '+fmt(p.spots[i])+' • '+fmt(val)+' ± '+fmt(radius)+' mln. USD</title></g>';
   }
   for(const i of [0,10,20,30,40]){const y=top+(rowsN-i-.5)*h;out+=label(right+6,y+4,fmt(p.spots[i]),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
-  if(interval){for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-1)*w;out+=label(x,top+320+19,clock(j),j===1?'start':j===p.times.length-1?'end':'middle',14);}}else{for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-.5)*w;out+=label(x,top+320+19,clock(j),'middle',14);}}
+  if(interval){for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-1)*w;out+=label(x,plotTop+plotHeight+19,clock(j),j===1?'start':j===p.times.length-1?'end':'middle',14);}}else{for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-.5)*w;out+=label(x,plotTop+plotHeight+19,clock(j),'middle',14);}}
   const y=top+(rowsN-20-.5)*h;
-  out+='<path d="M'+left+' '+y+'H'+right+'" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>'+label(right,top+320+37,'NY','end',12);
+  out+='<path d="M'+left+' '+y+'H'+right+'" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>'+label(right,plotTop+plotHeight+37,'NY','end',12);
+  if(observed){
+   if(lo<modelLo)out+=label(right+6,Y(lo)+3,fmt(lo),'start',12);
+   if(hi>modelHi)out+=label(right+6,Y(hi)+9,fmt(hi),'start',12);
+   out+=observedLine(observed,p,interval,left,w,Y);
+  }
   svg.innerHTML=out;
   const saved=dayPoint?.date===p.date?dayPoint:{date:p.date,i:20,j:first};const point={...saved,j:Math.max(first,saved.j)};const v=p.cells[point.i][point.j][idx];
   const overnight=q('day-overnight');overnight.hidden=!interval;overnight.textContent=interval?'Iki atidarymo · '+fmt(p.cells[point.i][1][idx][0])+' ± '+fmt(p.cells[point.i][1][idx][1])+' mln. USD':'';
   q('day-readout').textContent=timeLabel(point.j)+' · SPX '+fmt(p.spots[point.i])+' · '+fmt(v[0])+' ± '+fmt(v[1])+' mln. USD';
-  q('day-legend').textContent=idx===0?'− Gamma · + Gamma':idx===3?'Pardavimas · Pirkimas (expiry)':'Pardavimas · Pirkimas';
+  q('day-legend').textContent=(idx===0?'− Gamma · + Gamma':idx===3?'Pardavimas · Pirkimas (expiry)':'Pardavimas · Pirkimas')+(observed?' · SPX kaina (30 min.)':'');
  }
  q('day-controls')?.addEventListener('click',e=>{const b=e.target.closest('button[data-day-metric]');if(!b)return;dayMetric=Number(b.dataset.dayMetric);render();});
  q('day-chart')?.addEventListener('click',e=>{const t=e.target.closest('[data-surface-row]');if(!t)return;dayPoint={date:selected(),i:Number(t.dataset.surfaceRow),j:Number(t.dataset.surfaceColumn)};render();});

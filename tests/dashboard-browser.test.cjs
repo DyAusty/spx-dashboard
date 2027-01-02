@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
  else if(p==='/spx-overview.js'&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/javascript'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
- else if((/^\/data\/spx-day-surface\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||p==='/data/spx-combined.json'||p==='/data/spx-combined-index.json'||/^\/data\/spx-combined\/\d{4}-\d{2}-\d{2}-(matched|single)\.json$/.test(p)||/^\/data\/expiry-strikes\/(SPX24|SPX|SPXW|SPY)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if((/^\/data\/spx-day-surface\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||/^\/data\/spx-realized-path\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||p==='/data/spx-combined.json'||p==='/data/spx-combined-index.json'||/^\/data\/spx-combined\/\d{4}-\d{2}-\d{2}-(matched|single)\.json$/.test(p)||/^\/data\/expiry-strikes\/(SPX24|SPX|SPXW|SPY)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if((p==='/data/model-latest.json'||p==='/data/spy-model-daily.json'||p==='/data/spy-rate-repricing.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/daily.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/daily.json')));}
  else if(p==='/data/strategy-results.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/strategy-results.json')));}
@@ -453,8 +453,15 @@ test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY tr
  try{browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
  for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
    const context=await browser.newContext(opts);try{
-    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);
+    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.clock.setFixedTime(new Date('2027-01-02T12:00:00Z'));await page.goto(url);
     await waitText(page,'#cs-coverage','2026-12-31');assert.equal(await page.locator('#cs-coverage').textContent(),'2026-12-31');await waitText(page,'#cs-expiry-range','55 galiojimų');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#tab-greeks').textContent(),'SPX');assert.equal(await page.locator('#daily-box').isVisible(),false);assert.equal(await page.locator('#combined-spx-view').isVisible(),true);assert.match(await page.locator('#cs-total').textContent(),/1.?993,41/);assert.ok(await page.locator('#cs-price-chart path').count()>0);assert.ok(await page.locator('#cs-map [data-cs-expiry]').count()===61*8);const mapRows=await page.locator('#cs-map text').allTextContents();assert.ok(mapRows.includes('7115')&&mapRows.includes('7415'));assert.equal(await page.locator('#cs-map-note').isVisible(),false);assert.equal(await page.locator('#cs-map-note').textContent(),'');await waitText(page,'#cs-day-title','2027-01-04');assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.match(await page.locator('#cs-day-gradient').getAttribute('href'),/^data:image\/png/);assert.ok(await page.locator('#cs-day-chart text[x="525"]').count()===5);assert.match(await page.locator('#cs-day-readout').textContent(),/309,84/);await page.locator('#cs-day-controls [data-day-metric="1"]').click();assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*13);assert.equal(await page.locator('#cs-day-chart [data-surface-column="1"]').count(),0);assert.match(await page.locator('#cs-day-readout').textContent(),/09:30–10:00.*1,37/);assert.match(await page.locator('#cs-day-overnight').textContent(),/364,46/);assert.equal(await page.locator('#cs-day-overnight').isVisible(),true);await page.locator('#cs-day-controls [data-day-metric="0"]').click();assert.equal(await page.locator('#cs-day-overnight').isVisible(),false);assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.ok(await page.locator('#cs-history-chart [data-cs-day]').count()===30);
+    assert.equal(await page.locator('#cs-observed-price').count(),0);
+    await page.locator('#base-date').selectOption('2026-12-04');await waitText(page,'#cs-day-title','2026-12-07');await waitText(page,'#cs-day-legend','SPX kaina');
+    assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#cs-observed-price .cs-observed-mark').count(),12);
+    const realized=JSON.parse(fs.readFileSync(path.join(root,'data/spx-realized-path/2026-12-07.json')));assert.equal(realized.bins[0][1],null);
+    assert.ok((await page.locator('#cs-observed-line').getAttribute('d')).startsWith('M'));assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);
+    await page.locator('#cs-day-controls [data-day-metric="1"]').click();assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*13);await fit(page);
+    await page.locator('#cs-day-controls [data-day-metric="0"]').click();await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#cs-day-title','2027-01-04');assert.equal(await page.locator('#cs-observed-price').count(),0);await waitText(page,'#cs-expiry-range','55 galiojimų');
     await page.locator('#cs-expiry-chart [data-cs-expiry="2027-01-04"]').click();await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');assert.ok(await page.locator('#cs-strike-list > div').count()>0);const first=await page.locator('#cs-strike-list').textContent();
     await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#cs-selected','1 989,57');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-15');assert.notEqual(await page.locator('#cs-strike-list').textContent(),first);await fit(page);
     await page.locator('#tab-tradefinder').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-simple').isVisible(),true);
@@ -504,4 +511,20 @@ test('Trade unified mobile and desktop, automatic exact-date research and source
   }finally{await context.close();}
  }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test('Observed SPX path rejects future/misaligned samples and splits missing bins',()=>{
+ const vm=require('node:vm'),src=fs.readFileSync(path.join(root,'spx-overview.js'),'utf8');
+ const valid=src.slice(src.indexOf(' function validObservedPath'),src.indexOf(' function fetchObservedPath'));
+ const line=src.slice(src.indexOf(' function observedLine'),src.indexOf(' const dayGradientCache'));
+ let now=Date.parse('2027-01-02T12:00:00Z');
+ class Clock extends Date{static now(){return now;}}
+ const fn=vm.runInNewContext(valid+line+';({validObservedPath,observedLine})',{Date:Clock,n:Number.isFinite,eq:(a,b)=>JSON.stringify(a)===JSON.stringify(b),fmt:String});
+ const s=JSON.parse(fs.readFileSync(path.join(root,'data/spx-day-surface/2026-12-04.json'))),p=JSON.parse(fs.readFileSync(path.join(root,'data/spx-realized-path/2026-12-07.json')));
+ assert.equal(fn.validObservedPath(p,s),true);assert.equal(fn.validObservedPath({...p,session:'2026-12-08'},s),false);
+ const x=JSON.parse(JSON.stringify(p));x.bins[5][1]=null;assert.equal(fn.validObservedPath(x,s),true);
+ const markup=fn.observedLine(x,s,false,9,510/14,v=>v);assert.equal((/id="cs-observed-line" d="([^"]+)"/.exec(markup)[1].match(/M/g)||[]).length,2);
+ assert.match(markup,/data-points="11"/);assert.match(markup,/pointer-events="none"/);
+ const bad=JSON.parse(JSON.stringify(p));bad.bins[1][0]=bad.bins[0][0];assert.equal(fn.validObservedPath(bad,s),false);
+ now=Date.parse('2026-12-07T18:00:00Z');assert.equal(fn.validObservedPath(p,s),false);
 });
