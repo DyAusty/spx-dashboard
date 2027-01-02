@@ -80,7 +80,7 @@
   if(!p||!validDaySurface(p,r)){q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent=dayInflight.has(r[0])?'Įkeliama…':'N/A';svg.innerHTML='';svg.setAttribute('hidden','');q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;return;}
   svg.removeAttribute('hidden');q('day-controls').hidden=false;
   fetchObservedPath(p,r);const o=observedCache.get(p.session),observed=validObservedPath(o,p)?o:null;
-  q('day-title').textContent='Dienos vaizdas · '+p.session+' · modelis';
+  q('day-title').textContent=(target()===p.session?'Dienos vaizdas':'Kita sesija')+' · '+p.session+' · modelis';
   q('day-controls').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===dayMetric)));
   const idx=dayMetric,interval=idx===1,first=interval?2:1,cols=p.times.length-first,rowsN=p.spots.length,scale=Math.max(1,...p.cells.flatMap(row=>row.slice(first).map(c=>Math.abs(c[idx][0]??0))));
   const clock=j=>p.times[j].slice(11,16),timeLabel=j=>interval?clock(j-1)+'–'+clock(j):clock(j);
