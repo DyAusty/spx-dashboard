@@ -90,6 +90,17 @@
    ctx.putImageData(image,0,0);const url=canvas.toDataURL();dayGradientCache.set(key,url);if(dayGradientCache.size>12)dayGradientCache.delete(dayGradientCache.keys().next().value);return url;
   }catch{return '';}
  }
+ function dayPriceRange(p,observed,opening){
+  const modelLo=p.spots[0]-(p.spots[1]-p.spots[0])/2,modelHi=p.spots.at(-1)+(p.spots.at(-1)-p.spots.at(-2))/2;
+  const prices=observed?[...(opening?[opening.opening[1]]:[]),...observed.bins.map(b=>b[1])].filter(v=>n(v)&&v>0):[];
+  // A completed session with at least two actual observations gets a tight
+  // historical viewport; future/sparse paths retain the model's full range.
+  let lo=modelLo,hi=modelHi,dynamic=prices.length>=2;
+  if(dynamic){const a=Math.min(...prices),z=Math.max(...prices),mid=(a+z)/2,half=Math.max((z-a)*.65,p.spot*.003);lo=Math.max(.01,mid-half);hi=mid+half;}
+  else if(prices.length){const pad=(modelHi-modelLo)*.025;lo=Math.min(lo,...prices.map(v=>v<lo?v-pad:v));hi=Math.max(hi,...prices.map(v=>v>hi?v+pad:v));}
+  const ticks=dynamic?Array.from({length:9},(_,i)=>lo+(hi-lo)*i/8):[0,5,10,15,20,25,30,35,40].map(i=>p.spots[i]);
+  return {lo,hi,modelLo,modelHi,dynamic,ticks};
+ }
  function renderDay(r){
   const box=q('day-box'),svg=q('day-chart');if(!box)return;
   const p=dayCache.get(r[0]);fetchDay(r);
@@ -101,30 +112,33 @@
   const idx=dayMetric,interval=idx===1,first=interval?2:1,cols=p.times.length-first,rowsN=p.spots.length,scale=Math.max(1,...p.cells.flatMap(row=>row.slice(first).map(c=>Math.abs(c[idx][0]??0))));
   const clock=j=>p.times[j].slice(11,16),timeLabel=j=>interval?clock(j-1)+'–'+clock(j):clock(j);
   const left=9,right=519,plotTop=22,plotHeight=520,w=510/cols,gradient=dayGradient(p,idx,first,scale);
-  const modelLo=p.spots[0]-(p.spots[1]-p.spots[0])/2,modelHi=p.spots.at(-1)+(p.spots.at(-1)-p.spots.at(-2))/2;
-  const prices=observed?[...(opening?[opening.opening[1]]:[]),...observed.bins.map(b=>b[1])].filter(n):[],pad=(modelHi-modelLo)*.025,lo=Math.min(modelLo,...prices.map(v=>v<modelLo?v-pad:v)),hi=Math.max(modelHi,...prices.map(v=>v>modelHi?v+pad:v));
+  const {lo,hi,modelLo,modelHi,dynamic,ticks}=dayPriceRange(p,observed,opening);
+  svg.setAttribute('data-range-mode',dynamic?'observed':'model');svg.setAttribute('data-price-low',String(lo));svg.setAttribute('data-price-high',String(hi));
   const Y=v=>plotTop+(hi-v)*plotHeight/(hi-lo),top=Y(modelHi),modelHeight=Y(modelLo)-top,h=modelHeight/rowsN;
   const label=(x,y,t,anchor='start',size=13)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" fill="#dbe4f3">'+t+'</text>';
-  let out='<defs><pattern id="day-uncertain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#e0e7f2" stroke-width=".7" opacity=".09"/></pattern></defs>';
+  let out='<defs><pattern id="day-uncertain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#e0e7f2" stroke-width=".7" opacity=".09"/></pattern><clipPath id="cs-day-clip"><rect x="'+left+'" y="'+plotTop+'" width="510" height="'+plotHeight+'"/></clipPath></defs><g clip-path="url(#cs-day-clip)">';
   if(gradient)out+='<image id="cs-day-gradient" x="'+left+'" y="'+top+'" width="510" height="'+modelHeight+'" href="'+gradient+'" preserveAspectRatio="none" pointer-events="none"/>';
   for(let i=0;i<rowsN;i++)for(let j=first;j<p.times.length;j++){ 
    const pair=p.cells[i][j][idx],y=top+(rowsN-i-1)*h,x=left+(j-first)*w;
    const val=pair[0],radius=pair[1],amb=val!==null&&radius>0&&Math.abs(val)<=radius;
    out+='<g data-surface-row="'+i+'" data-surface-column="'+j+'" class="cs-click"><rect x="'+x+'" y="'+y+'" width="'+(w+.15)+'" height="'+(h+.15)+'" fill="'+(gradient?'transparent':dayColor(val,scale,idx))+'"/>'+(amb?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#day-uncertain)"/>':'')+'<title>'+timeLabel(j)+' • '+fmt(p.spots[i])+' • '+fmt(val)+' ± '+fmt(radius)+' mln. USD</title></g>';
   }
-  for(const i of [0,5,10,15,20,25,30,35,40]){const y=top+(rowsN-i-.5)*h;out+=label(right+6,y+4,fmt(p.spots[i]),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
+  out+='</g>';
+  for(const v of ticks){const y=Y(v);out+=label(right+6,y+4,fmt(v),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
   if(interval){for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-1)*w;out+=label(x,plotTop+plotHeight+19,clock(j),j===1?'start':j===p.times.length-1?'end':'middle',14);}}else{for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-.5)*w;out+=label(x,plotTop+plotHeight+19,clock(j),'middle',14);}}
   const y=top+(rowsN-20-.5)*h;
-  out+='<path d="M'+left+' '+y+'H'+right+'" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>'+label(right,plotTop+plotHeight+37,'NY','end',12);
+  if(p.spot>=lo&&p.spot<=hi)out+='<path d="M'+left+' '+y+'H'+right+'" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>';
+  out+=label(right,plotTop+plotHeight+37,'NY','end',12);
   if(observed){
-   if(lo<modelLo)out+=label(right+6,Y(lo)+3,fmt(lo),'start',12);
-   if(hi>modelHi)out+=label(right+6,Y(hi)+9,fmt(hi),'start',12);
-   out+=observedLine(observed,p,interval,left,w,Y,opening);
+   if(!dynamic&&lo<modelLo)out+=label(right+6,Y(lo)+3,fmt(lo),'start',12);
+   if(!dynamic&&hi>modelHi)out+=label(right+6,Y(hi)+9,fmt(hi),'start',12);
+   out+='<g clip-path="url(#cs-day-clip)">'+observedLine(observed,p,interval,left,w,Y,opening)+'</g>';
   }
   svg.innerHTML=out;
-  const expiryJ=idx===3?p.times.findIndex((_,j)=>j>=first&&p.cells.some(row=>row[j][idx][0]!==null&&(row[j][idx][0]!==0||row[j][idx][1]!==0))):-1;const saved=dayPoint?.date===p.date?dayPoint:{date:p.date,i:20,j:expiryJ>=first?expiryJ:first};const point={...saved,j:Math.max(first,saved.j)};const v=p.cells[point.i][point.j][idx];
-  const overnight=q('day-overnight');overnight.hidden=!interval;overnight.textContent=interval?'Iki atidarymo · '+fmt(p.cells[point.i][1][idx][0])+' ± '+fmt(p.cells[point.i][1][idx][1])+' mln. USD':'';
-  q('day-readout').textContent=timeLabel(point.j)+' · SPX '+fmt(p.spots[point.i])+' · '+fmt(v[0])+' ± '+fmt(v[1])+' mln. USD';
+  const expiryJ=idx===3?p.times.findIndex((_,j)=>j>=first&&p.cells.some(row=>row[j][idx][0]!==null&&(row[j][idx][0]!==0||row[j][idx][1]!==0))):-1;const saved=dayPoint?.date===p.date?dayPoint:{date:p.date,i:20,j:expiryJ>=first?expiryJ:first};const visible=p.spots.map((v,i)=>[v,i]).filter(([v])=>v>=lo&&v<=hi);const nearest=visible.length?visible.reduce((a,b)=>Math.abs(a[0]-p.spots[saved.i])<=Math.abs(b[0]-p.spots[saved.i])?a:b)[1]:null;
+  const point={...saved,i:nearest,j:Math.max(first,saved.j)};const v=nearest===null?[null,null]:p.cells[point.i][point.j][idx];
+  const overnight=q('day-overnight');overnight.hidden=!interval||nearest===null;overnight.textContent=interval&&nearest!==null?'Iki atidarymo · '+fmt(p.cells[point.i][1][idx][0])+' ± '+fmt(p.cells[point.i][1][idx][1])+' mln. USD':'';
+  q('day-readout').textContent=timeLabel(point.j)+' · SPX '+fmt(nearest===null?null:p.spots[point.i])+' · '+fmt(v[0])+' ± '+fmt(v[1])+' mln. USD';
   q('day-legend').textContent=(idx===0?'− Gamma · + Gamma':idx===3?'Galiojimo pabaiga · Pardavimas / Pirkimas':idx===2?'IV +1 pp · Pardavimas / Pirkimas':'Pardavimas · Pirkimas')+(observed?' · SPX kaina (30 min.'+(opening&&n(opening.opening[1])?' + atidarymas':'')+')':'');
  }
  q('day-controls')?.addEventListener('click',e=>{const b=e.target.closest('button[data-day-metric]');if(!b)return;const value=Number(b.dataset.dayMetric);if(![0,1,2].includes(value))return;dayMetric=value;render();});
