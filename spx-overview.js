@@ -28,10 +28,33 @@
   const key=r[0];if(r[4]!=='matched'||dayCache.has(key)||dayInflight.has(key)||Date.now()-(dayFailures.get(key)||0)<300000)return;
   dayInflight.add(key);fetchJSON('data/spx-day-surface/'+key+'.json').then(p=>{if(!validDaySurface(p,r))throw Error('surface');dayCache.set(key,p);}).catch(()=>dayFailures.set(key,Date.now())).finally(()=>{dayInflight.delete(key);if(selected()===key)renderDay(r);});
  }
- function dayColor(value,scale,k){
-  if(value===null)return '#233047';
+ const dayGradientCache=new Map();
+ function dayRGB(value,scale,k){
+  if(value===null)return [35,48,71];
   const base=[19,29,44],dest=k===0?(value<0?[195,50,62]:[18,180,132]):(value<0?[7,150,192]:[244,183,43]);
-  const strength=Math.sqrt(Math.min(1,Math.abs(value)/scale));return 'rgb('+base.map((x,i)=>Math.round(x+(dest[i]-x)*strength)).join(',')+')';
+  const strength=Math.sqrt(Math.min(1,Math.abs(value)/scale));return base.map((x,i)=>Math.round(x+(dest[i]-x)*strength));
+ }
+ function dayColor(value,scale,k){return 'rgb('+dayRGB(value,scale,k).join(',')+')';}
+ // Visual interpolation only: model values and tooltip hitboxes remain the
+ // original exact grid. Missing neighbours are never used as numeric zeros.
+ function dayGradient(p,k,first,scale){
+  const key=p.date+'|'+k,existing=dayGradientCache.get(key);if(existing)return existing;
+  try{
+   const width=510,height=320,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+   const ctx=canvas.getContext('2d');if(!ctx)return '';const image=ctx.createImageData(width,height),a=image.data;
+   const rows=p.spots.length,cols=p.times.length-first,grid=p.cells.map(row=>row.slice(first).map(c=>c[k][0]));
+   const clamp=(v,max)=>Math.max(0,Math.min(max,v));
+   for(let y=0;y<height;y++){
+    const py=clamp(rows-.5-(y+.5)*rows/height,rows-1),y0=Math.floor(py),y1=Math.min(rows-1,y0+1),dy=py-y0;
+    for(let x=0;x<width;x++){
+     const px=clamp((x+.5)*cols/width-.5,cols-1),x0=Math.floor(px),x1=Math.min(cols-1,x0+1),dx=px-x0;
+     const v00=grid[y0][x0],v01=grid[y0][x1],v10=grid[y1][x0],v11=grid[y1][x1];
+     const v=[v00,v01,v10,v11].every(n)?(1-dy)*((1-dx)*v00+dx*v01)+dy*((1-dx)*v10+dx*v11):grid[Math.round(py)][Math.round(px)];
+     const rgb=dayRGB(v,scale,k),i=4*(y*width+x);a[i]=rgb[0];a[i+1]=rgb[1];a[i+2]=rgb[2];a[i+3]=255;
+    }
+   }
+   ctx.putImageData(image,0,0);const url=canvas.toDataURL();dayGradientCache.set(key,url);if(dayGradientCache.size>12)dayGradientCache.delete(dayGradientCache.keys().next().value);return url;
+  }catch{return '';}
  }
  function renderDay(r){
   const box=q('day-box'),svg=q('day-chart');if(!box)return;
@@ -42,18 +65,19 @@
   q('day-controls').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===dayMetric)));
   const idx=dayMetric,interval=idx===1,first=interval?2:1,cols=p.times.length-first,rowsN=p.spots.length,scale=Math.max(1,...p.cells.flatMap(row=>row.slice(first).map(c=>Math.abs(c[idx][0]??0))));
   const clock=j=>p.times[j].slice(11,16),timeLabel=j=>interval?clock(j-1)+'–'+clock(j):clock(j);
-  const left=65,top=22,w=510/cols,h=320/rowsN;
+  const left=9,right=519,top=22,w=510/cols,h=320/rowsN,gradient=dayGradient(p,idx,first,scale);
   const label=(x,y,t,anchor='start',size=13)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" fill="#dbe4f3">'+t+'</text>';
-  let out='<defs><pattern id="day-uncertain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#e0e7f2" stroke-width=".7" opacity=".17"/></pattern></defs>';
+  let out='<defs><pattern id="day-uncertain" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#e0e7f2" stroke-width=".7" opacity=".09"/></pattern></defs>';
+  if(gradient)out+='<image id="cs-day-gradient" x="'+left+'" y="'+top+'" width="510" height="320" href="'+gradient+'" preserveAspectRatio="none" pointer-events="none"/>';
   for(let i=0;i<rowsN;i++)for(let j=first;j<p.times.length;j++){ 
    const pair=p.cells[i][j][idx],y=top+(rowsN-i-1)*h,x=left+(j-first)*w;
    const val=pair[0],radius=pair[1],amb=val!==null&&Math.abs(val)<=radius;
-   out+='<g data-surface-row="'+i+'" data-surface-column="'+j+'" class="cs-click"><rect x="'+x+'" y="'+y+'" width="'+(w+.15)+'" height="'+(h+.15)+'" fill="'+dayColor(val,scale,idx)+'"/>'+(amb?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#day-uncertain)"/>':'')+'<title>'+timeLabel(j)+' • '+fmt(p.spots[i])+' • '+fmt(val)+' ± '+fmt(radius)+' mln. USD</title></g>';
+   out+='<g data-surface-row="'+i+'" data-surface-column="'+j+'" class="cs-click"><rect x="'+x+'" y="'+y+'" width="'+(w+.15)+'" height="'+(h+.15)+'" fill="'+(gradient?'transparent':dayColor(val,scale,idx))+'"/>'+(amb?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#day-uncertain)"/>':'')+'<title>'+timeLabel(j)+' • '+fmt(p.spots[i])+' • '+fmt(val)+' ± '+fmt(radius)+' mln. USD</title></g>';
   }
-  for(const i of [0,10,20,30,40]){const y=top+(rowsN-i-.5)*h;out+=label(left-6,y+4,fmt(p.spots[i]),'end',14)+'<path d="M'+left+' '+y+'H575" stroke="#b6c1d5" opacity=".19"/>';}
+  for(const i of [0,10,20,30,40]){const y=top+(rowsN-i-.5)*h;out+=label(right+6,y+4,fmt(p.spots[i]),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
   if(interval){for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-1)*w;out+=label(x,top+320+19,clock(j),j===1?'start':j===p.times.length-1?'end':'middle',14);}}else{for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-.5)*w;out+=label(x,top+320+19,clock(j),'middle',14);}}
   const y=top+(rowsN-20-.5)*h;
-  out+='<path d="M'+left+' '+y+'H575" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>'+label(575,top+320+37,'NY','end',12);
+  out+='<path d="M'+left+' '+y+'H'+right+'" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>'+label(right,top+320+37,'NY','end',12);
   svg.innerHTML=out;
   const saved=dayPoint?.date===p.date?dayPoint:{date:p.date,i:20,j:first};const point={...saved,j:Math.max(first,saved.j)};const v=p.cells[point.i][point.j][idx];
   const overnight=q('day-overnight');overnight.hidden=!interval;overnight.textContent=interval?'Iki atidarymo · '+fmt(p.cells[point.i][1][idx][0])+' ± '+fmt(p.cells[point.i][1][idx][1])+' mln. USD':'';
