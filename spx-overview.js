@@ -118,7 +118,7 @@
   q('day-readout').textContent=timeLabel(point.j)+' · SPX '+fmt(p.spots[point.i])+' · '+fmt(v[0])+' ± '+fmt(v[1])+' mln. USD';
   q('day-legend').textContent=(idx===0?'− Gamma · + Gamma':idx===3?'Galiojimo pabaiga · Pardavimas / Pirkimas':idx===2?'IV +1 pp · Pardavimas / Pirkimas':'Pardavimas · Pirkimas')+(observed?' · SPX kaina (30 min.)':'');
  }
- q('day-controls')?.addEventListener('click',e=>{const b=e.target.closest('button[data-day-metric]');if(!b)return;dayMetric=Number(b.dataset.dayMetric);render();});
+ q('day-controls')?.addEventListener('click',e=>{const b=e.target.closest('button[data-day-metric]');if(!b)return;const value=Number(b.dataset.dayMetric);if(![0,1,2].includes(value))return;dayMetric=value;render();});
  q('day-chart')?.addEventListener('click',e=>{const t=e.target.closest('[data-surface-row]');if(!t)return;dayPoint={date:selected(),i:Number(t.dataset.surfaceRow),j:Number(t.dataset.surfaceColumn)};render();});
  function request(r){
   const e=index.find(x=>x.date===r[0]&&x.coverage===r[4]);if(!e||cache.has(e.sha256)||pending.has(e.sha256)||Date.now()-(failed.get(e.sha256)||0)<300000)return;
