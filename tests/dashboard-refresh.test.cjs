@@ -1425,7 +1425,7 @@ test('Simple shell remains unavailable, no fabricated clock, recommendation or p
  const x=setup(),n=x.nodes;await x.ok(data);
  const panel=html.match(/<div id="panel-simple"[^>]*>([\s\S]*?)<\/section><\/div>/)[1];
  assert.match(panel,/Nepakanka duomenų/);assert.match(panel,/Nėra patvirtinto laiko/);assert.match(panel,/Sprendimas nepatvirtintas/);
- assert.match(panel,/Kitas patikrinimas/);assert.doesNotMatch(panel,/BUY CALL|BUY PUT|\d+\s*%/);
+ assert.match(html.match(/<section id="trade-context"[\s\S]*?<\/section>/)[0],/Kitas patikrinimas/);assert.ok(html.indexOf('id="strategy-auto"')<html.indexOf('id="risk-lab"'));assert.doesNotMatch(panel,/BUY CALL|BUY PUT|\d+\s*%/);
  assert.equal(n['#panel-simple'].hidden,true);
  const base=n['#base-date'].value,target=n['#target-date'].value;
  n['#tab-decision'].click();n['#tab-tradefinder'].click();
