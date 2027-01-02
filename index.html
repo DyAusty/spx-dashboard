@@ -2232,7 +2232,8 @@ async function renderSwingResearch(day,b,d,token){
  const coverage=tradeNode('coverage'),end=tradeNode('endpoint'),wrap=tradeNode('endpoint-wrap'),mode=tradeWindow;
  const stillCurrent=()=>token===tradeRequest&&activeDashboardTab==='tradefinder'&&baseEl.value===day&&tradeWindow===mode;
  let entry=null,indexMissing=false;
- try{
+ // The archived strike index is a different inventory generation. A matching clock/spot is not enough.
+ if(!b.currentModel)try{
   const idx=await strikeIndexLoad();if(!stillCurrent())return;
   entry=idx.bases.find(e=>e.date===day&&e.as_of===b.forward.as_of&&e.spot_ref===b.forward.scenario.spot_ref)??null;
  }catch(e){indexMissing=true;if(!stillCurrent())return;}
@@ -3234,7 +3235,7 @@ function renderBase(){
  if(!b){renderExpiry(null,'No reconstructed forward data for this date.');baseStatus.textContent=publicForwardState==='unavailable'?'Forward data unavailable · automatic source pending.':publicForwardState==='empty'?'No reconstructed dates in this aggregate. Historical dates only.':publicForwardState==='loading'?'Loading GitHub forward data…':day?'Forward calculation pending for '+day:'No forward data available.';if(publicForwardState!=='loading')baseStatus.textContent+=' · source update N/A';renderTarget(day,b);return;}
  renderExpiry(b.expiry,'GITHUB AGGREGATE ·');
  renderTarget(day,b);
- baseStatus.textContent=b.currentModel?day+' · pilnas SPX modelio pjūvis nuo '+b.currentModel.generation_start+' · '+b.currentModel.endpoints.length+' patikrintų galiojimo scenarijų':publicBases.length+' reconstructed dates · latest verified base '+nyStamp(publicBases.at(-1).forward.as_of)+' NY · source update N/A';
+ baseStatus.textContent=b.currentModel?day+' · pilnas SPX modelio pjūvis nuo '+b.currentModel.generation_start+' · '+b.currentModel.endpoints.length+' patikrintų galiojimo scenarijų':'Ankstesnis archyvinis modelis · '+day+' · '+publicBases.length+' reconstructed dates · latest verified base '+nyStamp(publicBases.at(-1).forward.as_of)+' NY · source update N/A';
 }
 
 const dateButton=id=>document.querySelector('#'+id);

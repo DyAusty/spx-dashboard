@@ -65,6 +65,9 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
   const context=await browser.newContext(opts);
   try{
    const page=await context.newPage();const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
+   // This suite exercises archived model behavior. Keep the separately published
+   // same-generation historical dated route out of this legacy fixture.
+   await page.route('**/data/model-detail/*.json',r=>r.fulfill({status:404,body:'Archived fixture'}));
    await page.goto(url);await waitText(page,'#status','Historical JSON loaded');await waitText(page,'#daily-state','GitHub');
    const dailyTables=JSON.parse(fs.readFileSync(path.join(root,'data/daily.json'))),latest=[...dates,...actual.map(x=>x.date),...Object.values(dailyTables.series).flatMap(a=>a.map(r=>r[0]))].sort().at(-1);
    await page.waitForFunction(d=>document.querySelector('#base-date').value===d,latest);assert.equal(await page.locator('#base-date').inputValue(),latest);assert.equal(await page.locator('#global-head #daily-series').count(),0);assert.equal(await page.locator('#daily-box #daily-series').count(),1);assert.equal(await page.locator('input[type=file], textarea').count(),0);
@@ -377,6 +380,56 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     response={status:503,body:'Unavailable'};await page.route('**/data/spy-model-daily.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.reload();await waitText(page,'#daily-state','Bandysime dar kartą');
     assert.equal(await page.locator('#daily-series').isDisabled(),true);assert.equal(await page.locator('#daily-content').isVisible(),false);assert.equal(await page.locator('#daily-coverage').isVisible(),false);
     assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  }
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+});
+
+
+test('DVS028d real historical same-generation selection, isolation and exact target',async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+ try{
+  browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
+  const historical=JSON.parse(fs.readFileSync(path.join(root,'data/model-detail/2026-12-24.json'))),latest=JSON.parse(fs.readFileSync(path.join(root,'data/model-detail/2026-12-31.json')));
+  assert.equal(historical.generation_start,latest.generation_start);
+  assert.deepEqual([historical.expiry_schedule.supplied_rows,historical.strikes.length,historical.expiries.length,historical.endpoints.length],[8688,611,20,12]);
+  assert.deepEqual([latest.expiry_schedule.supplied_rows,latest.strikes.length,latest.expiries.length,latest.endpoints.length],[8800,612,20,12]);
+  for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
+   const context=await browser.newContext(opts);
+   try{
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    let release,seen;const delayed=new Promise(r=>release=r),started=new Promise(r=>seen=r);
+    await page.route('**/data/model-detail/2026-12-24.json',async r=>{seen();await delayed;await r.continue();});
+    await page.goto(url);await waitText(page,'#daily-state','GitHub');await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');
+    assert.equal(await page.locator('#base-date').inputValue(),'2026-12-31');
+    await openAnalysis(page,'history');assert.equal(await page.locator('#daily-box').isVisible(),true);assert.ok(await page.locator('#daily-plot').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'daily first chart below fold');
+    await page.locator('#target-date').fill('2027-02-19');await waitText(page,'#target-range','/8800 supplied rows modeled');
+    await page.locator('#base-date').selectOption('2026-12-24');await started;
+    await waitText(page,'#base-status','Ankstesnis archyvinis modelis');
+    await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');
+    const response=page.waitForResponse(r=>r.url().endsWith('/data/model-detail/2026-12-24.json'));release();await response;
+    assert.equal(await page.locator('#base-date').inputValue(),'2026-12-31');assert.equal(await page.locator('#target-date').inputValue(),'2027-02-19');await waitText(page,'#target-range','/8800 supplied rows modeled');
+    await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#base-status','2026-12-24 · pilnas SPX modelio pjūvis nuo 2025-01-02 · 12');
+    assert.equal(await page.locator('#target-date').inputValue(),'2027-02-19');await waitText(page,'#target-range','/8688 supplied rows modeled');
+    await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#daily-expiry option').count(),21);
+    await page.locator('#chart-mode-levels').click();await waitText(page,'#strike-source','2026-12-24 · 611 strike lygių · modelis nuo 2025-01-02');assert.ok(await page.locator('#strike-chart rect').count()>0);await fit(page);
+    await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#target-range','/8688 supplied rows modeled');await page.locator('#chart-mode-gex').click();await waitText(page,'#gex-calendar-source','modelis nuo 2025-01-02 · 2026-12-24');assert.ok(await page.locator('#gex-calendar-chart rect').count()>0);
+    await page.locator('#chart-mode-expiry').click();await waitText(page,'#expiry-source','2026-12-24');assert.ok(await page.locator('#expiry-chart rect').count()>0);
+    await page.locator('#daily-expiry').selectOption('2028-01-21');assert.equal(await page.locator('#target-date').inputValue(),'2028-01-21');await waitText(page,'#target-status','not calculated');assert.equal(await page.locator('#target-center').textContent(),'N/A');await fit(page);
+    // The old archived strike path has Feb18 at the same clock/spot; that
+    // must not be used by current-generation Dec24. Use only its own daily path.
+    await page.locator('#tab-tradefinder').click();await page.locator('#target-date').fill('2026-12-28');
+    const next=historical.daily_path.intervals.find(r=>r.kind==='session_close');
+    await waitText(page,'#trade-net','NET '+money(next.modeled_total.center_usd)+'m');await waitText(page,'#trade-coverage','daily path');
+    await page.locator('#target-date').fill('2027-02-18');await waitText(page,'#trade-coverage','Pasirinkto tikslo intervalas N/A');assert.equal(await page.locator('#trade-net').textContent(),'');assert.equal(await page.locator('#trade-graph').isVisible(),false);
+    await openAnalysis(page,'history');await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');await waitText(page,'#daily-levels','Visi 612 lygiai');assert.equal(await page.locator('#target-date').inputValue(),'2027-02-18');await fit(page);
+    // Reject a wrong-date payload even though the other day is valid; retain
+    // exact selected daily/group source and distinctly labeled older archive.
+    await page.unroute('**/data/model-detail/2026-12-24.json');
+    await page.route('**/data/model-detail/2026-12-24.json',r=>r.fulfill({contentType:'application/json',body:JSON.stringify(latest)}));
+    await page.reload();await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');
+    await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#base-status','Ankstesnis archyvinis modelis · 2026-12-24');
+    await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#base-date').inputValue(),'2026-12-24');assert.doesNotMatch(await page.locator('#base-status').textContent(),/pilnas SPX modelio pjūvis/);await fit(page);assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
