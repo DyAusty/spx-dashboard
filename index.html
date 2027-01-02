@@ -2371,7 +2371,7 @@ function loadPublicDetail(){
 }
 
 function renderTarget(day,b){
- document.dispatchEvent(new Event('spxcombinedview'));
+ if(typeof Event!=='undefined'&&typeof document.dispatchEvent==='function')document.dispatchEvent(new Event('spxcombinedview'));
  const chosen=targetEl.value;dailyFeed?.show(day);if(dailyFeed?.benchmarkRows)renderGreekBenchmark({date:day});refreshSimpleContext(day,chosen);renderGexCalendar(day,b,chosen);syncDateButtons();renderDecisionLadder(day,b,chosen);renderLaterOutcome(day,b,chosen);renderSelectedInterval(day,b,chosen);renderSessionPath(day,b,chosen);renderQuantityChart(day,b,chosen);renderTradeFinder(day,b);renderStrikeLevels(day,b);
  ++forwardRead;
  targetCenter.textContent='N/A';targetCenter.className='muted';targetRange.textContent='';
