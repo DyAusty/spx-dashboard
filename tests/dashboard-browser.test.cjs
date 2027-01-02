@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
  else if(p==='/spx-overview.js'&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/javascript'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
- else if((/^\/data\/spx-day-surface\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||/^\/data\/spx-realized-path\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||p==='/data/spx-combined.json'||p==='/data/spx-combined-index.json'||/^\/data\/spx-combined\/\d{4}-\d{2}-\d{2}-(matched|single)\.json$/.test(p)||/^\/data\/expiry-strikes\/(SPX24|SPX|SPXW|SPY)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if((/^\/data\/spx-day-surface\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||/^\/data\/spx-realized-path\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||/^\/data\/spx-anchor-key-levels\/\d{4}-\d{2}-\d{2}\.json$/.test(p)||p==='/data/spx-combined.json'||p==='/data/spx-combined-index.json'||/^\/data\/spx-combined\/\d{4}-\d{2}-\d{2}-(matched|single)\.json$/.test(p)||/^\/data\/expiry-strikes\/(SPX24|SPX|SPXW|SPY)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if((p==='/data/model-latest.json'||p==='/data/spy-model-daily.json'||p==='/data/spy-rate-repricing.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/daily.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/daily.json')));}
  else if(p==='/data/strategy-results.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/strategy-results.json')));}
@@ -459,6 +459,13 @@ test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY tr
     assert.deepEqual(await page.locator('#cs-day-controls button:visible').allTextContents(),['Gamma','Charm','Vanna']);assert.equal(await page.locator('#cs-day-controls [data-day-metric="3"]').count(),0);
     await page.locator('#cs-day-controls [data-day-metric="0"]').click();assert.equal(await page.locator('#cs-day-overnight').isVisible(),false);assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);assert.ok(await page.locator('#cs-history-chart [data-cs-day]').count()===30);
     assert.equal(await page.locator('#cs-observed-price').count(),0);
+    // Exact historical strike marginals are available even without a strike×expiry grid.
+    for(const [d,basis] of [['2025-01-02','standard'],['2026-12-17','combined'],['2026-12-30',fs.existsSync(path.join(root,'data/spx-anchor-key-levels/2026-12-30.json'))?'anchor':'standard']]){
+     await page.locator('#base-date').selectOption(d);
+     await page.locator('#cs-price-chart[data-level-date="'+d+'"][data-level-basis="'+basis+'"] [data-gex-level]').first().waitFor({state:'attached'});
+     assert.equal(await page.locator('#cs-price-chart [data-gex-level]').count(),3);
+     assert.doesNotMatch(await page.locator('#cs-levels').textContent(),/N\/A/);
+    }
     await page.locator('#base-date').selectOption('2026-12-04');await waitText(page,'#cs-day-title','2026-12-07');await waitText(page,'#cs-day-legend','SPX kaina');
     assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#cs-observed-price .cs-observed-mark').count(),12);
     await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#cs-day-title','Kita sesija · 2026-12-07');assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');
@@ -565,4 +572,24 @@ test('SPX anchor schema preserves exact original parity and discrete expiry colo
  const px=(x,y)=>Array.from(rgba.slice(4*(y*510+x),4*(y*510+x)+3));
  assert.deepEqual(px(473,160),Array.from(f.dayRGB(0,scale,3)));
  assert.notDeepEqual(px(474,160),Array.from(f.dayRGB(0,scale,3)));
+});
+
+test('Historical key levels use exact strike partitions and never mix incompatible roots',()=>{
+ const vm=require('node:vm'),src=fs.readFileSync(path.join(root,'spx-overview.js'),'utf8');
+ const block=src.slice(src.indexOf(' const keyGenerations='),src.indexOf(' function price(prefix'));
+ const idx=JSON.parse(fs.readFileSync(path.join(root,'data/model-levels-index.json'))),daily=JSON.parse(fs.readFileSync(path.join(root,'data/spx-combined.json'))).rows;
+ const keyCache=new Map(),anchorKeyCache=new Map(), dayCache=new Map();
+ const f=vm.runInNewContext(block+';({validKeyIndex,validKeyPartition,mergeKeyRows,keyLevels})',{
+   n:Number.isFinite,day:x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x),eq:(a,b)=>JSON.stringify(a)===JSON.stringify(b),
+   keys:['gex','dex','gamma_price_only','charm_time_only','vanna_iv_only','total_joint'],keyIndex:idx.entries,keyCache,anchorKeyCache,dayCache,validDaySurface:()=>true});
+ assert.equal(f.validKeyIndex(idx),true);
+ const load=(d,rootName)=>{const e=idx.entries.find(x=>x.series===rootName&&x.dates.includes(d));const p=JSON.parse(fs.readFileSync(path.join(root,e.file)));assert.equal(f.validKeyPartition(p,e),true);keyCache.set(e.sha256,p);return p.rows.find(x=>x[0]===d);};
+ const a=daily.find(x=>x[0]==='2026-12-30'),b=daily.find(x=>x[0]==='2026-12-17'),c=daily.find(x=>x[0]==='2025-01-02');
+ const thirty=load(a[0],'SPX');load(a[0],'SPXW');let result=f.keyLevels(a,null);assert.equal(result.basis,'standard');assert.deepEqual(JSON.parse(JSON.stringify(result.points)),JSON.parse(JSON.stringify(f.mergeKeyRows([thirty]))));
+ const standard=load(b[0],'SPX'),weekly=load(b[0],'SPXW');result=f.keyLevels(b,null);assert.equal(result.basis,'combined');assert.deepEqual(JSON.parse(JSON.stringify(result.points)),JSON.parse(JSON.stringify(f.mergeKeyRows([standard,weekly]))));
+ const older=load(c[0],'SPX');result=f.keyLevels(c,null);assert.equal(result.basis,'standard');assert.deepEqual(JSON.parse(JSON.stringify(result.points)),JSON.parse(JSON.stringify(f.mergeKeyRows([older]))));
+ const unavailable=daily.find(x=>x[0]==='2025-02-04');assert.equal(f.keyLevels(unavailable,null).basis,'missing');
+ const exactAnchor={schema_version:2,basis:{gex_usd:[9,7]}},level={schema_version:1,kind:'public_spx_anchor_key_levels',date:a[0],session:a[3],as_of:a[2],spot:a[1],unit_usd:1,root_count:2,rows:[[7300,9,7]]};
+ dayCache.set(a[0],exactAnchor);anchorKeyCache.set(a[0],level);assert.equal(f.keyLevels(a,null).basis,'anchor');
+ anchorKeyCache.set(a[0],{...level,date:b[0]});assert.equal(f.keyLevels(a,null).basis,'standard');
 });
