@@ -74,7 +74,7 @@
  function dayGradient(p,k,first,scale){
   const key=p.date+'|'+k,existing=dayGradientCache.get(key);if(existing)return existing;
   try{
-   const width=510,height=320,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+   const width=510,height=520,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
    const ctx=canvas.getContext('2d');if(!ctx)return '';const image=ctx.createImageData(width,height),a=image.data;
    const rows=p.spots.length,cols=p.times.length-first,grid=p.cells.map(row=>row.slice(first).map(c=>c[k][0]));
    const clamp=(v,max)=>Math.max(0,Math.min(max,v));
@@ -100,7 +100,7 @@
   q('day-controls').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===dayMetric)));
   const idx=dayMetric,interval=idx===1,first=interval?2:1,cols=p.times.length-first,rowsN=p.spots.length,scale=Math.max(1,...p.cells.flatMap(row=>row.slice(first).map(c=>Math.abs(c[idx][0]??0))));
   const clock=j=>p.times[j].slice(11,16),timeLabel=j=>interval?clock(j-1)+'–'+clock(j):clock(j);
-  const left=9,right=519,plotTop=22,plotHeight=320,w=510/cols,gradient=dayGradient(p,idx,first,scale);
+  const left=9,right=519,plotTop=22,plotHeight=520,w=510/cols,gradient=dayGradient(p,idx,first,scale);
   const modelLo=p.spots[0]-(p.spots[1]-p.spots[0])/2,modelHi=p.spots.at(-1)+(p.spots.at(-1)-p.spots.at(-2))/2;
   const prices=observed?[...(opening?[opening.opening[1]]:[]),...observed.bins.map(b=>b[1])].filter(n):[],pad=(modelHi-modelLo)*.025,lo=Math.min(modelLo,...prices.map(v=>v<modelLo?v-pad:v)),hi=Math.max(modelHi,...prices.map(v=>v>modelHi?v+pad:v));
   const Y=v=>plotTop+(hi-v)*plotHeight/(hi-lo),top=Y(modelHi),modelHeight=Y(modelLo)-top,h=modelHeight/rowsN;
@@ -112,7 +112,7 @@
    const val=pair[0],radius=pair[1],amb=val!==null&&radius>0&&Math.abs(val)<=radius;
    out+='<g data-surface-row="'+i+'" data-surface-column="'+j+'" class="cs-click"><rect x="'+x+'" y="'+y+'" width="'+(w+.15)+'" height="'+(h+.15)+'" fill="'+(gradient?'transparent':dayColor(val,scale,idx))+'"/>'+(amb?'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#day-uncertain)"/>':'')+'<title>'+timeLabel(j)+' • '+fmt(p.spots[i])+' • '+fmt(val)+' ± '+fmt(radius)+' mln. USD</title></g>';
   }
-  for(const i of [0,10,20,30,40]){const y=top+(rowsN-i-.5)*h;out+=label(right+6,y+4,fmt(p.spots[i]),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
+  for(const i of [0,5,10,15,20,25,30,35,40]){const y=top+(rowsN-i-.5)*h;out+=label(right+6,y+4,fmt(p.spots[i]),'start',14)+'<path d="M'+left+' '+y+'H'+right+'" stroke="#b6c1d5" opacity=".19"/>';}
   if(interval){for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-1)*w;out+=label(x,plotTop+plotHeight+19,clock(j),j===1?'start':j===p.times.length-1?'end':'middle',14);}}else{for(const j of [1,3,7,11,p.times.length-1].filter((j,i,a)=>j<p.times.length&&a.indexOf(j)===i)){const x=left+(j-.5)*w;out+=label(x,plotTop+plotHeight+19,clock(j),'middle',14);}}
   const y=top+(rowsN-20-.5)*h;
   out+='<path d="M'+left+' '+y+'H'+right+'" stroke="#f6ce76" stroke-width="2" stroke-dasharray="5 3" pointer-events="none"/>'+label(right,plotTop+plotHeight+37,'NY','end',12);
