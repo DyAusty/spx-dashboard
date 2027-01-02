@@ -3475,7 +3475,7 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   expiryPicker.hidden=!dates.length;expiryPicker.disabled=!dates.length;
 
  }
- if(expiryPicker)expiryPicker.onchange=()=>{const d=expiryPicker.value;if(d===''){allExpiries=true;render();return;}if(!validDay(d)||d<=date.value)return;dailyFeed?.useTarget?.();targetEl.value=d;targetChosen=true;renderTarget(date.value,availableBase(date.value));};
+ if(expiryPicker)expiryPicker.onchange=()=>{const d=expiryPicker.value;if(d===''){allExpiries=true;if(typeof strikeFilter!=='undefined'&&typeof modelFor==='function'&&modelFor(date.value)){strikeFilter='all';for(const s of ['all','target'])st(s).setAttribute('aria-pressed',String(s===strikeFilter));if(hedgeChartMode==='levels')drawLatestStrikes(modelFor(date.value));}render();return;}if(!validDay(d)||d<=date.value)return;dailyFeed?.useTarget?.();targetEl.value=d;targetChosen=true;renderTarget(date.value,availableBase(date.value));};
  function show(day){
   if(targetChosen&&targetEl.value!==lastExpiryTarget)allExpiries=false;lastExpiryTarget=targetEl.value;
   const key=exactKey(day);showExpiries(day,key);
@@ -3536,7 +3536,7 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   index=byDay;group.disabled=!data&&!spyData;
   q('coverage-list').replaceChildren(...keys.filter(k=>available(k)?.length).map(k=>{const a=available(k),li=document.createElement('li');li.textContent=seriesNames[k]+': '+a[0][0]+' – '+a.at(-1)[0]+' · '+a.length+' ses.';return li;}));
   q('coverage').hidden=false;
-  dailyFeed={dates:new Set(index.keys()),show,useTarget:()=>{allExpiries=false;if(typeof strikeFilter!=='undefined'&&typeof st==='function'){strikeFilter='target';for(const s of ['all','target'])st(s).setAttribute('aria-pressed',String(s===strikeFilter));}},expiryStrikeRows,tag:d=>[...new Set(index.get(d).map(k=>names[k]))].join('/'),
+  dailyFeed={dates:new Set(index.keys()),show,useTarget:()=>{allExpiries=false;if(typeof strikeFilter!=='undefined'&&typeof st==='function'&&typeof modelFor==='function'&&modelFor(baseEl.value)){strikeFilter='target';for(const s of ['all','target'])st(s).setAttribute('aria-pressed',String(s===strikeFilter));}},expiryStrikeRows,tag:d=>[...new Set(index.get(d).map(k=>names[k]))].join('/'),
    selectedLabel:d=>{const k=exactKey(d);return k?seriesNames[k]:wanted?seriesNames[wanted]+' · N/A':'N/A'},
    benchmarkRows:d=>{const k=exactKey(d);if(wanted==='SPY'||k==='SPY')return {basis:'spy_elapsed',label:seriesNames.SPY,rateContext:effectiveRate(d)?rateLabel(effectiveRate(d)):'',rows:spyDisplayRows(d).map(r=>{const o={date:r[0]};for(const [i,n] of [[5,'gamma'],[6,'charm'],[7,'vanna']]){const [center,radius]=r[i];o[n]=center;o[n+'_low']=center===null?null:center-radius;o[n+'_high']=center===null?null:center+radius;}return o;})};if(!k||k.endsWith('_flow'))return null;return {label:seriesNames[k],rows:data.series[k].map(r=>{const o={date:r[0],next_session:r[1]};for(const [i,n] of [[5,'gamma'],[6,'charm'],[7,'vanna']]){const [center,radius]=r[i];o[n]=center;o[n+'_low']=center-radius;o[n+'_high']=center+radius;}return o;})};},
    target:d=>{const k=exactKey(d);return !k||k==='SPY'||k.endsWith('_flow')?'':data.series[k].find(r=>r[0]===d)[1]}};

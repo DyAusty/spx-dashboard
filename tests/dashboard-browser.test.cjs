@@ -73,16 +73,17 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.waitForFunction(d=>document.querySelector('#base-date').value===d,latest);assert.equal(await page.locator('#base-date').inputValue(),latest);assert.equal(await page.locator('#global-head #daily-series').count(),0);assert.equal(await page.locator('#daily-box #daily-series').count(),1);assert.equal(await page.locator('input[type=file], textarea').count(),0);
    if(latest!==actual.at(-1).date){assert.equal(await page.locator('#target-date').isDisabled(),false);const exp=page.locator('#daily-expiry');assert.ok(await exp.locator('option').count()>1);const option=await exp.locator('option').nth(1).getAttribute('value');await exp.selectOption(option);assert.equal(await page.locator('#target-date').inputValue(),option);await page.locator('#target-date').fill('2027-07-01');assert.equal(await page.locator('#target-date').inputValue(),'2027-07-01');}
    if(fs.existsSync(path.join(root,'data/model-latest.json'))){
-    const current=JSON.parse(fs.readFileSync(path.join(root,'data/model-latest.json')));assert.equal(current.date,latest);await waitText(page,'#base-status','pilnas SPX modelio pjūvis');await waitText(page,'#daily-levels','Visi '+current.strikes.length+' lygiai');
+    const current=JSON.parse(fs.readFileSync(path.join(root,'data/model-latest.json')));assert.equal(current.date,latest);await waitText(page,'#base-status','pilnas SPX modelio pjūvis');await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi '+current.strikes.length+' lygiai');
     const t=current.endpoints[0].target.slice(0,10);await page.locator('#target-date').fill(t);await waitText(page,'#target-center','NET');
-    await page.locator('#chart-mode-levels').click();await waitText(page,'#strike-source',current.strikes.length+' strike lygių');assert.ok(await page.locator('#strike-chart rect').count()>0);await page.locator('#chart-mode-gex').click();await waitText(page,'#gex-calendar-source','modelis nuo '+current.generation_start);assert.ok(await page.locator('#gex-calendar-chart rect').count()>0);
+    await page.locator('#chart-mode-levels').click();await page.locator('#strike-all').click();await waitText(page,'#strike-source',current.strikes.length+' strike lygių');assert.ok(await page.locator('#strike-chart rect').count()>0);await page.locator('#chart-mode-gex').click();await waitText(page,'#gex-calendar-source','modelis nuo '+current.generation_start);assert.ok(await page.locator('#gex-calendar-chart rect').count()>0);
     for(const mode of ['charm','vanna']){await page.locator('#chart-mode-'+mode).click();await waitText(page,'#gex-calendar-source','modelis nuo '+current.generation_start);assert.ok(await page.locator('#gex-calendar-chart rect').count()>0);}
     await page.locator('#chart-mode-expiry').click();await waitText(page,'#expiry-source',current.date);assert.ok(await page.locator('#expiry-chart rect').count()>0);await page.locator('#chart-mode-session').click();await fit(page);
+    if(current.date==='2026-12-31'&&fs.existsSync(path.join(root,'data/expiry-strikes/SPX/2026/2026-12-31.json'))){const first='2027-01-15',second='2027-02-19',gex=page.locator('#daily-values > div > b').first();await page.locator('#daily-expiry').selectOption(first);await waitText(page,'#daily-levels','Strike · GEX · '+first);assert.equal(await gex.textContent(),(-1883.43).toLocaleString('lt-LT',{maximumFractionDigits:2}));const old=await page.locator('#daily-levels').textContent();await page.locator('#daily-expiry').selectOption(second);await waitText(page,'#daily-levels','Strike · GEX · '+second);assert.equal(await gex.textContent(),(1731.2).toLocaleString('lt-LT',{maximumFractionDigits:2}));assert.notEqual(await page.locator('#daily-levels').textContent(),old);assert.ok(await page.locator('#daily-plot text').count()>=3);assert.ok(await page.locator('#daily-plot [data-daily-day]').count()>0);await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi 612 lygiai');await fit(page);}
    }
    await page.locator('#base-date').selectOption(actual.at(-1).date);await page.locator('#target-date').fill(actual.at(-1).forward.target.slice(0,10));await waitText(page,'#base-status','reconstructed dates');await waitText(page,'#base-status','source update N/A');await waitText(page,'#target-range','supplied rows modeled');assert.match(await page.locator('#target-range').textContent(),/SPX only/);assert.match(await page.locator('#base-status').textContent(),/latest verified base/);
    assert.equal(await page.locator('#base-date option').count(),new Set([...dates,...actual.map(x=>x.date),...Object.values(dailyTables.series).flatMap(a=>a.map(r=>r[0]))]).size);
    assert.equal(await page.locator('#base-date').inputValue(),actual.at(-1).date);
-   if(fs.existsSync(path.join(root,'data/model-levels-index.json'))){const idx=JSON.parse(fs.readFileSync(path.join(root,'data/model-levels-index.json'))),e=idx.entries.find(e=>e.series==='SPX'&&e.dates.includes(actual.at(-1).date));assert.ok(e);const part=JSON.parse(fs.readFileSync(path.join(root,e.file))),r=part.rows.find(r=>r[0]===actual.at(-1).date);await waitText(page,'#daily-levels','Visi '+r[2].length+' lygiai');assert.equal(await page.locator('#base-date').inputValue(),r[0]);}
+   if(fs.existsSync(path.join(root,'data/model-levels-index.json'))){const idx=JSON.parse(fs.readFileSync(path.join(root,'data/model-levels-index.json'))),e=idx.entries.find(e=>e.series==='SPX'&&e.dates.includes(actual.at(-1).date));assert.ok(e);const part=JSON.parse(fs.readFileSync(path.join(root,e.file))),r=part.rows.find(r=>r[0]===actual.at(-1).date);await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi '+r[2].length+' lygiai');assert.equal(await page.locator('#base-date').inputValue(),r[0]);}
    assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-history').isVisible(),false);
    const simpleBase=await page.locator('#base-date').inputValue(),simpleTarget=await page.locator('#target-date').inputValue();
    await page.locator('#tab-simple').click();await waitText(page,'#simple-action','Nepakanka duomenų');
@@ -265,6 +266,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
     await waitText(page,'#daily-span',series.at(-1)[0]);
     assert.equal(await page.locator('#daily-values div').count(),key.endsWith('_flow')?3:6);
     if(!key.endsWith('_flow')){
+     await page.locator('#daily-expiry').selectOption('');
      await page.locator('#daily-metric').selectOption('GEX');
      assert.equal(await page.locator('#daily-levels > div').count(),2);
      await openAnalysis(page,'flow');
@@ -345,7 +347,7 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     assert.equal(await page.locator('#daily-series').inputValue(),'SPX24');
     assert.equal(await page.locator('#target-date').inputValue(),original.series.SPX24[0][1]);
     assert.equal(await page.locator('#daily-info').textContent(),d+' · SPX · 2024 modelis · 1 ses. iki pasirinktos datos');
-    assert.equal(await page.locator('#daily-plot rect').count(),1);
+    assert.equal(await page.locator('#daily-plot [data-daily-day]').count(),1);
     assert.equal(await page.locator('#daily-coverage').getAttribute('open'),null);
     await page.locator('#base-next').click();assert.equal(await page.locator('#base-date').inputValue(),next);
     assert.equal(await page.locator('#daily-series').inputValue(),'SPX24');await waitText(page,'#daily-info','2 ses. iki pasirinktos datos');
@@ -411,8 +413,8 @@ test('DVS028d real historical same-generation selection, isolation and exact tar
     assert.equal(await page.locator('#base-date').inputValue(),'2026-12-31');assert.equal(await page.locator('#target-date').inputValue(),'2027-02-19');await waitText(page,'#target-range','/8800 supplied rows modeled');
     await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#base-status','2026-12-24 · pilnas SPX modelio pjūvis nuo 2025-01-02 · 12');
     assert.equal(await page.locator('#target-date').inputValue(),'2027-02-19');await waitText(page,'#target-range','/8688 supplied rows modeled');
-    await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#daily-expiry option').count(),21);
-    await page.locator('#chart-mode-levels').click();await waitText(page,'#strike-source','2026-12-24 · 611 strike lygių · modelis nuo 2025-01-02');assert.ok(await page.locator('#strike-chart rect').count()>0);await fit(page);
+    await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#daily-expiry option').count(),21);
+    await page.locator('#chart-mode-levels').click();await page.locator('#strike-all').click();await waitText(page,'#strike-source','2026-12-24 · 611 strike lygių · modelis nuo 2025-01-02');assert.ok(await page.locator('#strike-chart rect').count()>0);await fit(page);
     await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#target-range','/8688 supplied rows modeled');await page.locator('#chart-mode-gex').click();await waitText(page,'#gex-calendar-source','modelis nuo 2025-01-02 · 2026-12-24');assert.ok(await page.locator('#gex-calendar-chart rect').count()>0);
     await page.locator('#chart-mode-expiry').click();await waitText(page,'#expiry-source','2026-12-24');assert.ok(await page.locator('#expiry-chart rect').count()>0);
     await page.locator('#daily-expiry').selectOption('2028-01-21');assert.equal(await page.locator('#target-date').inputValue(),'2028-01-21');await waitText(page,'#target-status','not calculated');assert.equal(await page.locator('#target-center').textContent(),'N/A');await fit(page);
@@ -422,14 +424,14 @@ test('DVS028d real historical same-generation selection, isolation and exact tar
     const next=historical.daily_path.intervals.find(r=>r.kind==='session_close');
     await waitText(page,'#trade-net','NET '+money(next.modeled_total.center_usd)+'m');await waitText(page,'#trade-coverage','daily path');
     await page.locator('#target-date').fill('2027-02-18');await waitText(page,'#trade-coverage','Pasirinkto tikslo intervalas N/A');assert.equal(await page.locator('#trade-net').textContent(),'');assert.equal(await page.locator('#trade-graph').isVisible(),false);
-    await openAnalysis(page,'history');await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');await waitText(page,'#daily-levels','Visi 612 lygiai');assert.equal(await page.locator('#target-date').inputValue(),'2027-02-18');await fit(page);
+    await openAnalysis(page,'history');await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi 612 lygiai');assert.equal(await page.locator('#target-date').inputValue(),'2027-02-18');await fit(page);
     // Reject a wrong-date payload even though the other day is valid; retain
     // exact selected daily/group source and distinctly labeled older archive.
     await page.unroute('**/data/model-detail/2026-12-24.json');
     await page.route('**/data/model-detail/2026-12-24.json',r=>r.fulfill({contentType:'application/json',body:JSON.stringify(latest)}));
     await page.reload();await waitText(page,'#base-status','2026-12-31 · pilnas SPX modelio pjūvis');
     await page.locator('#base-date').selectOption('2026-12-24');await waitText(page,'#base-status','Ankstesnis archyvinis modelis · 2026-12-24');
-    await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#base-date').inputValue(),'2026-12-24');assert.doesNotMatch(await page.locator('#base-status').textContent(),/pilnas SPX modelio pjūvis/);await fit(page);assert.deepEqual(errors,[]);
+    await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#base-date').inputValue(),'2026-12-24');assert.doesNotMatch(await page.locator('#base-status').textContent(),/pilnas SPX modelio pjūvis/);await fit(page);assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
