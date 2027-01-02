@@ -25,21 +25,21 @@ class Node{
  addEventListener(ev,fn){this[ev]=fn;}
  before(){}
 }
-function setup(payload=source()){
+function setup(payload=source(),spyFixture=null){
  const ids='box state series metric expiry info content meta values plot span levels note coverage coverage-list'.split(' ');
  const nodes=Object.fromEntries(ids.map(k=>[k,new Node(k)]));
- const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick;
+ const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick,spyCurrent=spyFixture,spyFail=false;
  const target=new Node('target');const context={baseEl:date,targetEl:target,targetChosen:false,renderTarget(){},availableBase(){},publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
   document:{getElementById:id=>nodes[id.slice(6)],querySelector:()=>new Node('panel'),createElement:()=>new Node('created'),body:{classList:{toggle(){}}},addEventListener(){},hidden:false},
   Option:function(s,v){this.value=v??s;this.textContent=s;},
   initBase(){this.dailyFeed.show(date.value)},renderBase(){this.dailyFeed.show(date.value)},
-  fetch:async()=>fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)},AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
+  fetch:async(url)=>{if(url==='data/spy-model-daily.json')return !spyCurrent||spyFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(spyCurrent)};if(url==='data/model-levels-index.json'&&spyFixture)return {ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'),'utf8'))};if(url.startsWith('data/model-levels/')&&spyFixture){const file=path.join(__dirname,'..',url);if(fs.existsSync(file))return {ok:true,text:async()=>fs.readFileSync(file,'utf8')};return {ok:false};}return fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)};},crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
  };
  // Bind top-level functions to the VM object regardless of strict mode.
  context.initBase=()=>context.dailyFeed.show(date.value);context.renderBase=context.initBase;
  vm.runInNewContext(script,context);
  const settle=()=>new Promise(setImmediate);
- return {nodes,date,context,settle,select(key){nodes.series.value=key;nodes.series.onchange()},choose(d){date.value=d;context.dailyFeed.show(d)},async refresh(next,offline=false){current=next;fail=offline;tick();await settle()}};
+ return {nodes,date,context,settle,select(key){nodes.series.value=key;nodes.series.onchange()},choose(d){date.value=d;context.dailyFeed.show(d)},async refresh(next,offline=false){current=next;fail=offline;tick();await settle()},async refreshSpy(next,offline=false){spyCurrent=next;spyFail=offline;tick();await settle()}};
 }
 test('DVS025a exact selected series, missing clears, prefix chart, and target never falls back',async()=>{
  const x=setup();await x.settle();
@@ -73,3 +73,21 @@ test('Full expiry dates v3 select exact as-of and instrument; prior roster canno
 
 
 test('Full current strike and expiry groups are exact-date only in existing daily chart',async()=>{const x=setup();await x.settle();const mk=(value,n)=>({value,gex_center_usd:n,gex_unknown_radius_usd:20000});x.context.latestModel={date:'2026-03-19',strikes:[mk(100,30000),mk(101,-20000)],expiries:[mk('2026-04-17',10000),mk('2026-05-15',20000)]};x.choose('2026-03-19');x.select('SPX');assert.match(x.nodes.levels.textContent,/2 \/ 2 lygių/);assert.match(x.nodes.levels.textContent,/2026-04-17/);x.choose('2024-02-02');x.select('SPX24');assert.doesNotMatch(x.nodes.levels.textContent,/2026-04-17/);});
+
+test('DVS028a SPY actual signed model, exact missing rate days and no historical substitution',async()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/spy-model-daily.json'),'utf8'));
+ const x=setup(source(),p);await x.settle();const n=x.nodes,c=x.context;
+ x.select('SPY');x.choose('2024-02-02');assert.equal(n.content.hidden,true);assert.match(n.info.textContent,/SPY · modelis.*N\/A/);
+ const day='2026-12-29',a=p.rows.find(r=>r[0]===day);x.choose(day);assert.equal(x.date.value,day);
+ assert.equal(n.values.children.length,7);assert.match(n.meta.textContent,new RegExp(String(a[1])));assert.match(n.values.textContent,/Gamma · \+1 % linijinė/);
+ assert.equal(c.dailyFeed.target(day),'');assert.equal(n.expiry.children.length,a[10].length+1);
+ assert.equal(c.dailyFeed.benchmarkRows(day).basis,'spy_elapsed');assert.equal(c.dailyFeed.benchmarkRows(day).rows.find(r=>r.date===day).gamma,a[5][0]);
+ // WebCrypto calculation is asynchronous; use a bounded wait for the real partition.
+ for(let i=0;i<30&&!n.levels.textContent.includes('lygiai · modelio centrai');i++)await new Promise(r=>setTimeout(r,5));
+ const e=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'))).entries.find(e=>e.series==='SPY'&&e.dates.includes(day));
+ const pack=JSON.parse(fs.readFileSync(path.join(__dirname,'..',e.file))).rows.find(r=>r[0]===day);assert.match(n.levels.textContent,new RegExp('Visi '+pack[2].length+' lygiai'));
+ for(const d of ['2026-12-30','2026-12-31']){const r=p.rows.find(x=>x[0]===d);x.choose(d);assert.equal(x.date.value,d);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(n.values.children.filter(v=>v.children[1].textContent==='N/A').length,7);assert.equal(n.expiry.children.length,r[10].length+1);assert.doesNotMatch(n.plot.innerHTML,new RegExp('<title>'+d));assert.equal(c.dailyFeed.benchmarkRows(d).rows.find(r=>r.date===d).charm,null);}
+ x.select('SPY_flow');x.choose('2026-03-19');assert.equal(n.values.children.length,3);assert.equal(n.levels.children.length,0);
+ x.select('SPY');x.choose('2026-12-29');const chart=n.plot.innerHTML;const altered=structuredClone(p);altered.rows[0][3][0]=42;await x.refreshSpy(altered);assert.equal(n.plot.innerHTML,chart);assert.match(n.info.textContent,/paskutinė gauta SPY suvestinė/);
+ await x.refreshSpy(p);assert.doesNotMatch(n.info.textContent,/paskutinė gauta/);
+});

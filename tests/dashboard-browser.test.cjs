@@ -20,7 +20,7 @@ const money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
- else if((p==='/data/model-latest.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if((p==='/data/model-latest.json'||p==='/data/spy-model-daily.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/daily.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/daily.json')));}
  else if(p==='/data/strategy-results.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/strategy-results.json')));}
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
@@ -307,6 +307,25 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(url);await waitText(page,'#daily-state','GitHub');await page.waitForFunction(d=>document.querySelector('#base-date').value===d,[...dates,...actual.map(x=>x.date),...Object.values(original.series).flatMap(s=>s.map(r=>r[0]))].sort().at(-1));
     await openAnalysis(page,'history');
+    // Exact signed SPY model (not the existing volume-only series), real missing newest values.
+    const spy=JSON.parse(fs.readFileSync(path.join(root,'data/spy-model-daily.json'))),spyIndex=JSON.parse(fs.readFileSync(path.join(root,'data/model-levels-index.json')));
+    await waitText(page,'#daily-coverage-list','SPY · modelis');
+    await page.locator('#base-date').selectOption('2026-12-29');await page.locator('#daily-series').selectOption('SPY');
+    await waitText(page,'#daily-info','SPY · modelis');const spyRow=spy.rows.find(r=>r[0]==='2026-12-29');
+    assert.equal(await page.locator('#daily-values > div').count(),7);assert.match(await page.locator('#daily-values').textContent(),/Gamma · \+1 % linijinė/);
+    await waitText(page,'#bench-context','Charm · elapsed 24h');assert.equal(await page.locator('#daily-expiry option').count(),spyRow[10].length+1);
+    const e=spyIndex.entries.find(e=>e.series==='SPY'&&e.dates.includes('2026-12-29'));
+    const part=JSON.parse(fs.readFileSync(path.join(root,e.file))),g=part.rows.find(r=>r[0]==='2026-12-29');
+    await waitText(page,'#daily-levels','Visi '+g[2].length+' lygiai');assert.equal(await page.locator('#daily-levels > div').count(),2);await fit(page);
+    for(const day of ['2026-12-30','2026-12-31']){
+      await page.locator('#base-date').selectOption(day);const r=spy.rows.find(x=>x[0]===day);
+      await waitText(page,'#daily-meta','Trūksta palūkanų konteksto');assert.equal(await page.locator('#base-date').inputValue(),day);
+      assert.equal(await page.locator('#daily-values > div > b').filter({hasText:'N/A'}).count(),7);
+      assert.equal(await page.locator('#daily-expiry option').count(),r[10].length+1);
+      assert.doesNotMatch(await page.locator('#daily-plot').innerHTML(),new RegExp('<title>'+day));
+      await waitText(page,'#bench-rows','N/A');await fit(page);
+    }
+    await page.locator('#daily-series').selectOption('SPY_flow');assert.equal(await page.locator('#daily-values > div').count(),3);assert.equal(await page.locator('#daily-levels > div').count(),0);
     // Exact 2024 date, deliberately unavailable SPY series. No silent newest/root fallback.
     const d=original.series.SPX24[0][0], next=original.series.SPX24[1][0];
     await page.locator('#base-date').selectOption(d);
@@ -341,13 +360,13 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     await page.reload();await waitText(page,'#daily-state','ne rinkos data');await page.waitForFunction(()=>document.querySelector('#base-date').value==='2099-12-31');
     await openAnalysis(page,'history');await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-metric').selectOption('GEX');
     assert.equal(await page.locator('#daily-plot').innerHTML(),before);assert.doesNotMatch(await page.locator('#daily-info').textContent(),/2099/);assert.doesNotMatch(await page.locator('#daily-span').textContent(),/2099/);
-    await page.locator('#daily-coverage > summary').click();assert.equal(await page.locator('#daily-coverage-list li').count(),5);
+    await page.locator('#daily-coverage > summary').click();await waitText(page,'#daily-coverage-list','SPY · modelis');assert.equal(await page.locator('#daily-coverage-list li').count(),6);
     await waitText(page,'#daily-coverage-list','2099-12-31');assert.match(await page.locator('#daily-coverage-list').textContent(),/SPXW · modelis.*SPY · sandorių kiekiai.*SPXW · sandorių kiekiai/);await fit(page);
     await page.locator('#daily-coverage > summary').click();
     // Auto selection preserves date too.
     await page.locator('#daily-series').selectOption('');assert.equal(await page.locator('#base-date').inputValue(),d);
     assert.equal(await page.locator('#daily-series').inputValue(),'');await waitText(page,'#daily-info','SPX · 2024 modelis');
-    response={status:503,body:'Unavailable'};await page.reload();await waitText(page,'#daily-state','Bandysime dar kartą');
+    response={status:503,body:'Unavailable'};await page.route('**/data/spy-model-daily.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.reload();await waitText(page,'#daily-state','Bandysime dar kartą');
     assert.equal(await page.locator('#daily-series').isDisabled(),true);assert.equal(await page.locator('#daily-content').isVisible(),false);assert.equal(await page.locator('#daily-coverage').isVisible(),false);
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
