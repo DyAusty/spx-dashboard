@@ -466,14 +466,16 @@ test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY tr
      assert.equal(await page.locator('#cs-price-chart [data-gex-level]').count(),3);
      assert.doesNotMatch(await page.locator('#cs-levels').textContent(),/N\/A/);
     }
-    await page.locator('#base-date').selectOption('2026-12-04');await waitText(page,'#cs-day-title','2026-12-07');await waitText(page,'#cs-day-legend','SPX kaina');
-    assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#cs-observed-price .cs-observed-mark').count(),12);
-    await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#cs-day-title','Kita sesija · 2026-12-07');assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');
+    const openingCount=d=>{const f=path.join(root,'data/spx-opening/'+d+'.json');return fs.existsSync(f)&&Number.isFinite(JSON.parse(fs.readFileSync(f)).opening[1])?1:0;};
+    const dec7Points=12+openingCount('2026-12-07'),nov6Points=13+openingCount('2026-11-06');
+    await page.locator('#base-date').selectOption('2026-12-04');await waitText(page,'#cs-day-title','2026-12-07');await waitText(page,'#cs-day-legend','SPX kaina');if(dec7Points>12)await waitText(page,'#cs-day-legend','atidarymas');
+    assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),String(dec7Points));assert.equal(await page.locator('#cs-observed-price .cs-observed-mark').count(),dec7Points);
+    await page.locator('#target-date').fill('2026-12-18');await waitText(page,'#cs-day-title','Kita sesija · 2026-12-07');assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),String(dec7Points));assert.equal(await page.locator('#target-date').inputValue(),'2026-12-18');
     await page.locator('#target-date').fill('2026-12-07');await waitText(page,'#cs-day-title','Dienos vaizdas · 2026-12-07');
     const realized=JSON.parse(fs.readFileSync(path.join(root,'data/spx-realized-path/2026-12-07.json')));assert.equal(realized.bins[0][1],null);
     assert.ok((await page.locator('#cs-observed-line').getAttribute('d')).startsWith('M'));assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*14);
-    await page.locator('#cs-day-controls [data-day-metric="1"]').click();assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'12');assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*13);await fit(page);
-    await page.locator('#cs-day-controls [data-day-metric="0"]').click();await page.locator('#base-date').selectOption('2026-11-05');await page.locator('#target-date').fill('2026-11-06');await waitText(page,'#cs-day-title','Dienos vaizdas · 2026-11-06');await waitText(page,'#cs-day-legend','SPX kaina');assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),'13');await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#cs-day-title','2027-01-04');assert.equal(await page.locator('#cs-observed-price').count(),0);await waitText(page,'#cs-expiry-range','55 galiojimų');
+    await page.locator('#cs-day-controls [data-day-metric="1"]').click();assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),String(dec7Points));assert.equal(await page.locator('#cs-day-chart [data-surface-row]').count(),41*13);await fit(page);
+    await page.locator('#cs-day-controls [data-day-metric="0"]').click();await page.locator('#base-date').selectOption('2026-11-05');await page.locator('#target-date').fill('2026-11-06');await waitText(page,'#cs-day-title','Dienos vaizdas · 2026-11-06');await waitText(page,'#cs-day-legend','SPX kaina');if(nov6Points>13)await waitText(page,'#cs-day-legend','atidarymas');assert.equal(await page.locator('#cs-observed-price').getAttribute('data-points'),String(nov6Points));await page.locator('#base-date').selectOption('2026-12-31');await waitText(page,'#cs-day-title','2027-01-04');assert.equal(await page.locator('#cs-observed-price').count(),0);await waitText(page,'#cs-expiry-range','55 galiojimų');
     await page.locator('#cs-expiry-chart [data-cs-expiry="2027-01-04"]').click();await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');assert.ok(await page.locator('#cs-strike-list > div').count()>0);const first=await page.locator('#cs-strike-list').textContent();
     await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#cs-selected','1 989,57');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-15');await waitText(page,'#cs-day-title','Kita sesija · 2027-01-04');assert.notEqual(await page.locator('#cs-strike-list').textContent(),first);await fit(page);
     await page.locator('#tab-tradefinder').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-simple').isVisible(),true);
@@ -531,12 +533,16 @@ test('Observed SPX path rejects future/misaligned samples and splits missing bin
  const line=src.slice(src.indexOf(' function observedLine'),src.indexOf(' const dayGradientCache'));
  let now=Date.parse('2027-01-02T12:00:00Z');
  class Clock extends Date{static now(){return now;}}
- const fn=vm.runInNewContext(valid+line+';({validObservedPath,observedLine})',{Date:Clock,n:Number.isFinite,eq:(a,b)=>JSON.stringify(a)===JSON.stringify(b),fmt:String});
+ const fn=vm.runInNewContext(valid+line+';({validObservedPath,validOpening,observedLine})',{Date:Clock,n:Number.isFinite,eq:(a,b)=>JSON.stringify(a)===JSON.stringify(b),fmt:String});
  const s=JSON.parse(fs.readFileSync(path.join(root,'data/spx-day-surface/2026-12-04.json'))),p=JSON.parse(fs.readFileSync(path.join(root,'data/spx-realized-path/2026-12-07.json')));
  assert.equal(fn.validObservedPath(p,s),true);assert.equal(fn.validObservedPath({...p,session:'2026-12-08'},s),false);
  const x=JSON.parse(JSON.stringify(p));x.bins[5][1]=null;assert.equal(fn.validObservedPath(x,s),true);
  const markup=fn.observedLine(x,s,false,9,510/14,v=>v);assert.equal((/id="cs-observed-line" d="([^"]+)"/.exec(markup)[1].match(/M/g)||[]).length,2);
  assert.match(markup,/data-points="11"/);assert.match(markup,/pointer-events="none"/);
+ const opening={schema_version:1,kind:'public_spx_opening_minute',session:s.session,unit:'SPX index points',source_basis:'first eligible observation in opening minute',opening:[s.times[1],7300]};
+ assert.equal(fn.validOpening(opening,s),true);assert.equal(fn.validOpening({...opening,session:'2026-12-08'},s),false);
+ const openMarkup=fn.observedLine(p,s,true,9,510/13,v=>v,opening);
+ assert.match(openMarkup,/data-points="13"/);assert.match(openMarkup,/id="cs-observed-line" d="M9\.00 7300\.00/);assert.match(openMarkup,/09:30 \(pirma minutė\)/);
  const bad=JSON.parse(JSON.stringify(p));bad.bins[1][0]=bad.bins[0][0];assert.equal(fn.validObservedPath(bad,s),false);
  now=Date.parse('2026-12-07T18:00:00Z');assert.equal(fn.validObservedPath(p,s),false);
 });
