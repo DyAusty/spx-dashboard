@@ -28,14 +28,14 @@ test('Adaptive cards show exact chosen holds, DTE, control metrics, zero and mis
  for(const r of p.adaptive.strategies){
   const n=findVariant(x,r);assert.ok(n);
   assert.match(n.textContent,new RegExp('Laikymas '+r.hold_sessions+' ses\\.'));
-  assert.ok(n.textContent.includes('DTE mediana '+r.dte_median+' d.'));
+  assert.ok(n.textContent.includes('DTE mediana '+r.dte_median.toLocaleString('lt-LT',{maximumFractionDigits:1})+' d.'));
   assert.ok(n.textContent.includes('Mokymo / kontrolės imtis '+r.train_n+' / '+r.test_n));
   assert.ok(n.textContent.includes('Kainų poros '+r.observed+'/'+r.eligible));
   const track=descend(n,n=>n.className==='strategy-observation-track')[0];if(r.eligible)assert.ok(Math.abs(parseFloat(track.children[0].style.width)-100*r.observed/r.eligible)<1e-10);
   assert.equal(n.attrs['data-status'],r.status);
  }
- const q=structuredClone(p),r=q.adaptive.strategies[0];Object.assign(r,{test_n:0,observed:0,eligible:0,mean_usd:null,mean_return:null,drawdown_usd:null,gain_loss:null,status:'missing'});await x.refresh(q);
- const blank=findVariant(x,r);assert.match(blank.textContent,/N\/A/);assert.match(blank.textContent,/Nepakanka duomenų/);assert.equal(descend(blank,n=>n.className==='strategy-observation-track').length,0);
+ const q=structuredClone(p),r=q.adaptive.strategies[0];Object.assign(r,{dte_median:29.5,test_n:0,observed:0,eligible:0,mean_usd:null,mean_return:null,drawdown_usd:null,gain_loss:null,status:'missing'});await x.refresh(q);
+ const blank=findVariant(x,r);assert.match(blank.textContent,/DTE mediana 29,5 d\./);assert.match(blank.textContent,/N\/A/);assert.match(blank.textContent,/Nepakanka duomenų/);assert.equal(descend(blank,n=>n.className==='strategy-observation-track').length,0);
  Object.assign(r,{test_n:1,observed:1,eligible:1,mean_usd:0,mean_return:0,drawdown_usd:0,gain_loss:0,status:'check_failed'});await x.refresh(q);
  const zero=findVariant(x,r);assert.match(zero.textContent,/0 USD 0 %/);assert.doesNotMatch(zero.textContent,/N\/A/);
 });
@@ -57,7 +57,7 @@ test('Paprastai automatically shows exact-date adaptive evidence, including reje
  await x.settle();
  assert.equal(s('action'),'Sandorio nėra');assert.equal(s('time'),p.adaptive.as_of);
  assert.match(s('mode'),/ne prekybos signalas/);assert.match(s('public-results'),new RegExp(p.adaptive.available+'/'+p.adaptive.expected+' istorinių sesijų'));
- for(const r of p.adaptive.strategies)assert.ok(findVariant(x,r).textContent.includes('Laikymas '+r.hold_sessions+' ses. DTE mediana '+r.dte_median));
+ for(const r of p.adaptive.strategies)assert.ok(findVariant(x,r).textContent.includes('Laikymas '+r.hold_sessions+' ses. DTE mediana '+r.dte_median.toLocaleString('lt-LT',{maximumFractionDigits:1})));
  assert.match(s('public-results'),/nėra pasirinktos būsimos datos prognozė ar faktinis pelnas/);
  assert.doesNotMatch(s('public-results'),/BUY CALL|BUY PUT/);
  for(const d of ['2025-01-02','2027-12-31']){x.selectDate(d);assert.equal(s('action'),'Nepakanka duomenų');assert.match(s('reason'),/nėra atitinkančios/);assert.equal(s('public-results'),'');assert.match(x.overview.textContent,/N\/A · pasirinktos analizės datos/);}
