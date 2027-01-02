@@ -34,7 +34,7 @@
   const svg=q('map');q('map-title').textContent='Pozicijų žemėlapis · '+labels[k];
   if(!d){svg.innerHTML='';q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
   const j=d.expiries.findIndex(e=>e[0]===target()),start=j>=8?Math.min(j-4,d.expiries.length-8):0,ex=d.expiries.slice(Math.max(start,0),Math.max(start,0)+8);
-  const xmap=ex.map(e=>new Map(e[8].map(x=>[x[0],x[k+2]]))),strikeSet=[...new Set(ex.flatMap(e=>e[8].map(x=>x[0])))].sort((a,b)=>Math.abs(a-r[1])-Math.abs(b-r[1])).slice(0,13).sort((a,b)=>b-a);
+  const xmap=ex.map(e=>new Map(e[8].map(x=>[x[0],x[k+2]]))),strikeSet=[...new Set(ex.flatMap(e=>e[8].map(x=>x[0])))].sort((a,b)=>Math.abs(a-r[1])-Math.abs(b-r[1])).slice(0,61).sort((a,b)=>b-a);
   if(!strikeSet.length){svg.innerHTML='';return;}
   const chosen=d.expiries.find(e=>e[0]===target()),profile=new Map();
   for(const e of chosen?[chosen]:d.expiries)for(const s of e[8]){const v=s[k+2][0];if(v!==null)profile.set(s[0],(profile.get(s[0])||0)+v);}
