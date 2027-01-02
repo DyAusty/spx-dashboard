@@ -6,6 +6,7 @@
  const root=document.body,labels=['GEX','DEX','Gamma','Charm','Vanna','Hedge'],keys=['gex','dex','gamma_price_only','charm_time_only','vanna_iv_only','total_joint'];
  const n=Number.isFinite,fmt=x=>n(x)?x.toLocaleString('lt-LT',{maximumFractionDigits:2}):'N/A',m=x=>n(x)?fmt(x/1e6):'N/A',day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&new Date(x).toISOString().slice(0,10)===x,eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  let rows=[],index=[],cache=new Map(),pending=new Set(),failed=new Map(),lastError=false,loading=false;
+ const anchorGridCache=new Map(),anchorGridPending=new Set(),anchorGridFailed=new Map();
  let rootGridIndex=[],rootGridCache=new Map(),rootGridPending=new Set(),rootGridFailed=new Map();
  let keyIndex=[],keyCache=new Map(),keyPending=new Set(),keyFailed=new Map(),anchorKeyCache=new Map(),anchorKeyPending=new Set(),anchorKeyFailed=new Map();
  const selected=()=>baseEl.value,target=()=>targetEl.value,metric=()=>q('metric').selectedIndex;
@@ -218,6 +219,31 @@
   const s=dayCache.get(r[0]);if(!s||s.schema_version!==2||!validDaySurface(s,r)||anchorKeyCache.has(r[0])||anchorKeyPending.has(r[0])||Date.now()-(anchorKeyFailed.get(r[0])||0)<300000)return;
   anchorKeyPending.add(r[0]);fetchJSON('data/spx-anchor-key-levels/'+r[0]+'.json').then(p=>{if(!validAnchorKeys(p,r,s))throw Error('anchor levels');anchorKeyCache.set(r[0],p);}).catch(()=>anchorKeyFailed.set(r[0],Date.now())).finally(()=>{anchorKeyPending.delete(r[0]);if(selected()===r[0])render();});
  }
+ function validAnchorGrid(p,r,s,k){
+  const pair=x=>Array.isArray(x)&&x.length===2&&x.every(n)&&x[1]>=0,near=(x,y)=>Math.abs(x-y)<=Math.max(.02,Math.abs(y)*2e-10);
+  if(!validAnchorKeys(k,r,s)||!p||!eq(Object.keys(p).sort(),['schema_version','kind','date','session','as_of','spot','root_count','unit_usd','metrics','modeled_rows','expiries'].sort())||p.schema_version!==1||p.kind!=='public_spx_anchor_expiry_levels'||p.date!==r[0]||p.session!==r[3]||p.as_of!==r[2]||p.spot!==r[1]||p.root_count!==2||p.unit_usd!==1||!eq(p.metrics,['gex','dex'])||p.modeled_rows!==s.modeled_rows||!Array.isArray(p.expiries)||!p.expiries.length||p.expiries.length>500)return false;
+  const by=new Map();let total=0,gex=[0,0],dex=[0,0];
+  for(const [i,e] of p.expiries.entries()){
+   if(!Array.isArray(e)||e.length!==5||!day(e[0])||e[0]<=r[0]||(i&&e[0]<=p.expiries[i-1][0])||!Number.isSafeInteger(e[1])||e[1]<=0||!pair(e[2])||!pair(e[3])||!Array.isArray(e[4])||!e[4].length)return false;
+   let count=0,g=[0,0],d=[0,0];
+   for(const [j,z] of e[4].entries()){
+    if(!Array.isArray(z)||z.length!==4||!n(z[0])||z[0]<=0||(j&&z[0]<=e[4][j-1][0])||!Number.isSafeInteger(z[1])||z[1]<=0||!pair(z[2])||!pair(z[3]))return false;
+    count+=z[1];const prev=by.get(z[0])||[0,0];by.set(z[0],prev.map((v,k)=>v+z[2][k]));for(let l=0;l<2;l++){g[l]+=z[2][l];d[l]+=z[3][l];}
+   }
+   if(count!==e[1]||!g.every((v,i)=>near(v,e[2][i]))||!d.every((v,i)=>near(v,e[3][i])))return false;
+   total+=count;for(let l=0;l<2;l++){gex[l]+=g[l];dex[l]+=d[l];}
+  }
+  return total===p.modeled_rows&&gex.every((v,i)=>near(v,s.basis.gex_usd[i]))&&dex.every((v,i)=>near(v,s.basis.dex_usd[i]))&&by.size===k.rows.length&&k.rows.every(r=>by.has(r[0])&&near(by.get(r[0])[0],r[1])&&near(by.get(r[0])[1],r[2]));
+ }
+ function requestAnchorGrid(r){
+  const s=dayCache.get(r[0]),k=anchorKeyCache.get(r[0]);if(!validAnchorKeys(k,r,s)||anchorGridCache.has(r[0])||anchorGridPending.has(r[0])||Date.now()-(anchorGridFailed.get(r[0])||0)<300000)return;
+  anchorGridPending.add(r[0]);fetchJSON('data/spx-anchor-expiry-levels/'+r[0]+'.json').then(p=>{if(!validAnchorGrid(p,r,s,k))throw Error('anchor expiry grid');anchorGridCache.set(r[0],p);}).catch(()=>anchorGridFailed.set(r[0],Date.now())).finally(()=>{anchorGridPending.delete(r[0]);if(selected()===r[0])render();});
+ }
+ function anchorGridDoc(r,metric){
+  const s=dayCache.get(r[0]),k=anchorKeyCache.get(r[0]),p=anchorGridCache.get(r[0]);if(metric>1||!validAnchorGrid(p,r,s,k))return null;
+  const pair=v=>v.map(x=>x/10000),missing=()=>[[null,null],[null,null],[null,null],[null,null]];
+  return {coverage:'anchor',source_count:2,expiries:p.expiries.map(e=>[e[0],e[1],pair(e[2]),pair(e[3]),...missing(),e[4].map(z=>[z[0],z[1],pair(z[2]),pair(z[3]),...missing()])])};
+ }
  function keyLevels(r,d){
   if(d)return {basis:r[4]==='matched'?'combined':'standard',points:levels(d,0)};
   const anchor=anchorKeyCache.get(r[0]),surface=dayCache.get(r[0]);
@@ -244,7 +270,7 @@
  function positionMap(d,r,k){
   const svg=q('map');q('map-title').textContent='Pozicijų žemėlapis · '+labels[k];
   if(!d){svg.innerHTML='';svg.setAttribute('hidden','');q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
-  svg.removeAttribute('hidden');svg.dataset.mapDate=r[0];svg.dataset.mapBasis=d.coverage==='matched'?'combined':'standard';
+  svg.removeAttribute('hidden');svg.dataset.mapDate=r[0];svg.dataset.mapBasis=d.coverage==='anchor'?'anchor':d.coverage==='matched'?'combined':'standard';
   const j=d.expiries.findIndex(e=>e[0]===target()),start=j>=8?Math.min(j-4,d.expiries.length-8):0,ex=d.expiries.slice(Math.max(start,0),Math.max(start,0)+8);
   const xmap=ex.map(e=>new Map(e[8].map(x=>[x[0],x[k+2]]))),strikeSet=[...new Set(ex.flatMap(e=>e[8].map(x=>x[0])))].sort((a,b)=>Math.abs(a-r[1])-Math.abs(b-r[1])).slice(0,61).sort((a,b)=>b-a);
   if(!strikeSet.length){svg.innerHTML='';return;}
@@ -272,7 +298,7 @@
   if(!rows.length){q('coverage').textContent=lastError?'SPX duomenys nepasiekiami.':'Įkeliama…';return;}
   for(const o of baseEl.options)o.textContent=o.value;
   const r=rows.find(x=>x[0]===selected());if(!r){q('coverage').textContent='N/A · nėra šios SPX datos';q('day-chart').innerHTML='';q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent='N/A';q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;q('total').replaceChildren();for(const k of ['price-chart','expiry-chart','history-chart','map'])q(k).innerHTML='';q('selected').textContent='N/A';q('strike-list').replaceChildren();return;}
-  request(r);const d=doc(r),k=metric(),i=rows.indexOf(r),prefix=rows.slice(Math.max(0,i-29),i+1);if(!d){requestKeys(r);requestRootGrid(r);}const mapDoc=d||rootGridDoc(r);requestAnchorKeys(r);
+  request(r);const d=doc(r),k=metric(),i=rows.indexOf(r),prefix=rows.slice(Math.max(0,i-29),i+1);if(!d){requestKeys(r);requestRootGrid(r);}const mapDoc=d||anchorGridDoc(r,k)||rootGridDoc(r);requestAnchorKeys(r);requestAnchorGrid(r);
   q('coverage').textContent=r[0]+(r[4]==='matched'?'':r[4]==='single'?' · nepilna aprėptis 1/2':' · nesuderinta kainos bazė · Greeks N/A');q('price-value').textContent=fmt(r[1]);price(prefix,r,d);renderDay(r);positionMap(mapDoc,r,k);
   cards(q('total'),[['Bendras GEX',m(r[6][0])+' mln. USD',r[6][1]===null?'':('± '+m(r[6][1]))],['Hedge · kitos sesijos scenarijus',m(r[11][0])+' mln. USD','SPX +1 % · IV +1 p. p.']]);
   q('expiry-title').textContent='Būsimi galiojimai · '+labels[k];const ex=mapDoc?.expiries||[],points=ex.map(e=>[e[0],e[k+2][0]===null?null:e[k+2][0]/100]),j=points.findIndex(e=>e[0]===target()),start=j>=10?Math.min(j-5,points.length-10):0,shown=points.slice(Math.max(0,start),Math.max(0,start)+10);
