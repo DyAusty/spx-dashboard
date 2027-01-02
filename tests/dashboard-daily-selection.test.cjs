@@ -133,3 +133,19 @@ test('DVS028c synthetic older vintage age 3–5 only, same chart and stale bench
  const changed=structuredClone(rate);changed.rows[2][4]=.0447;await x.refreshRate(changed);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(x.date.value,day);
  await x.refreshRate(rate);assert.match(n.meta.textContent,/3 d. senesnė prielaida/);await x.refreshRate(rate,true);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(x.date.value,day);assert.equal(n.expiry.children.length,2);
 });
+
+test('Target expiry changes GEX and strike groups, past bars show exact session labels, and missing is N/A',async()=>{
+ const p=source(),d='2026-03-19',e1='2026-04-17',e2='2026-05-15',ms=['gex','dex','gamma_price_only','charm_time_only','vanna_iv_only','total_joint'];
+ p.version=3;p.expiry_days=Object.fromEntries(Object.entries(p.series).map(([k,rs])=>[k,rs.map(r=>[r[0],k==='SPX'?[29,57]:[3,15]])]));
+ const pairs=n=>ms.map(()=>[n,2]),g=(e,n,k)=>[e,1,...pairs(n),[[k,1,...pairs(n)]]];
+ const joint={schema_version:1,kind:'public_expiry_strike_levels',series:'SPX',generation_start:'2025-01-02',date:d,scenario_target:'2026-03-20',unit_usd:10000,metrics:ms,expiries:[g(e1,100,7000),g(e2,-200,7100)]};
+ const x=setup(p,null,null,{'data/expiry-strikes/SPX/2026/2026-03-19.json':JSON.stringify(joint)});await x.settle();
+ const m=(value,n)=>({value,rows:1,...Object.fromEntries(ms.flatMap(k=>[[k+'_center_usd',n*10000],[k+'_unknown_radius_usd',20000]]))});
+ x.context.latestModel={date:d,strikes:[m(7000,100),m(7100,-200)],expiries:[m(e1,100),m(e2,-200)]};
+ x.choose(d);x.select('SPX');assert.match(x.nodes.plot.innerHTML,/data-daily-day="2026-03-19"/);assert.match(x.nodes.plot.innerHTML,/>03-19</);
+ x.nodes.expiry.value=e1;x.nodes.expiry.onchange();x.context.dailyFeed.show(d);await x.settle();
+ assert.match(x.nodes.meta.textContent,/Galiojimas 2026-04-17/);assert.equal(x.nodes.values.children[0].children[1].textContent,'1');assert.match(x.nodes.levels.textContent,/7000/);assert.doesNotMatch(x.nodes.levels.textContent,/7100/);
+ x.nodes.expiry.value=e2;x.nodes.expiry.onchange();x.context.dailyFeed.show(d);assert.equal(x.nodes.values.children[0].children[1].textContent,'−2');assert.match(x.nodes.levels.textContent,/7100/);assert.doesNotMatch(x.nodes.levels.textContent,/7000/);
+ x.context.targetEl.value='2026-03-21';x.context.dailyFeed.useTarget();x.context.dailyFeed.show(d);assert.equal(x.nodes.values.children[0].children[1].textContent,'N/A');assert.match(x.nodes.levels.textContent,/N\/A/);
+ x.nodes.expiry.value='';x.nodes.expiry.onchange();assert.match(x.nodes.meta.textContent,/visi galiojimai/);assert.match(x.nodes.levels.textContent,/7000/);assert.match(x.nodes.levels.textContent,/7100/);
+});
