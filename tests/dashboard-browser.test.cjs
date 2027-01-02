@@ -135,8 +135,8 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    await page.evaluate(()=>renderSimpleGroups());await waitText(page,'#simple-groups','N/A · 0 rodomų');
    assert.equal(await page.locator('.simple-import').isVisible(),false);assert.equal(await page.locator('input[type=file]').count(),0);
    await openAnalysis(page,'flow');await page.locator('#tab-tradefinder').click();
-   await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-flow').isVisible(),false);
-   await page.locator('#tab-decision').click();await page.locator('#tab-tradefinder').click();await page.locator('#simple-details').click();assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-decision').isVisible(),false);
+   assert.equal(await page.locator('#strategy-auto').isVisible(),true);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-flow').isVisible(),false);
+   await page.locator('#tab-decision').click();await page.locator('#tab-tradefinder').click();assert.equal(await page.locator('#strategy-auto').isVisible(),true);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);assert.equal(await page.locator('#panel-decision').isVisible(),false);
    assert.equal(await page.locator('#base-date').inputValue(),simpleBase);assert.equal(await page.locator('#target-date').inputValue(),simpleTarget);await openAnalysis(page,'flow');
 
    assert.equal(await page.locator('#expiry-chart rect').count(),actual.at(-1).expiry.buckets.filter(x=>x.modeled_rows>0).length);assert.equal(await page.locator('#expiry-manual').getAttribute('open'),null);
@@ -261,20 +261,12 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
    const strategyTables=JSON.parse(fs.readFileSync(path.join(root,'data/strategy-results.json')));
    await waitText(page,'#strategy-auto-status','atnaujinta automatiškai');
    if(strategyTables.version===2){const prior=await page.locator('#base-date').inputValue(),asof=strategyTables.adaptive.as_of;await page.locator('#base-date').selectOption(asof);await waitText(page,'#trade-current-research','Tyrimui, ne signalas');const earlier=await page.locator('#base-date option').first().getAttribute('value');if(earlier!==asof){await page.locator('#base-date').selectOption(earlier);await waitText(page,'#trade-current-research','atranka: N/A');assert.doesNotMatch(await page.locator('#trade-current-research').textContent(),/DTE mediana/);}await page.locator('#base-date').selectOption(prior);}
-   if(await page.locator('#strategy-research-archive').getAttribute('open')===null)await page.locator('#strategy-research-archive > summary').click();
-   assert.equal(await page.locator('#strategy-archive').getAttribute('open'),null);
-   if(strategyTables.version===2){await page.locator('#base-date').selectOption(strategyTables.adaptive.as_of);await waitText(page,'#strategy-families','Tiriamos laikymo trukmės');await waitText(page,'#simple-action','Sandorio nėra');assert.equal(await page.locator('#strategy-families .strategy-row').count(),strategyTables.adaptive.strategies.length);}else await waitText(page,'#strategy-families','Krypties tęsinys');
-   await page.locator('#strategy-archive > summary').click();
-   assert.equal(await page.locator('#strategy-auto-rows .strategy-row').count(),strategyTables.cohorts.length);
-   assert.equal(await page.locator('#strategy-auto .strategy-cell').count(),strategyTables.cohorts.length*3);
-   await waitText(page,'#strategy-auto-rows','Kainos atmetimas');await waitText(page,'#strategy-auto-rows','Straddle');
-   assert.equal(await page.locator('#strategy-auto input').count(),0);assert.doesNotMatch(await page.locator('#strategy-auto').textContent(),/SHA|provider|UW/);
-   for(const [id,index,observed,candidates] of [['M02',0,33,45],['M02',1,2,45],['S01',0,0,13]]){
-    const rowIndex=strategyTables.cohorts.findIndex(c=>c.id===id);
-    const cell=page.locator('#strategy-auto-rows .strategy-row').nth(rowIndex).locator('.strategy-cell').nth(index);
-    assert.ok((await cell.textContent()).includes(observed+'/'+candidates+' kainų porų'));
-    const width=await cell.locator('.strategy-observation-fill').evaluate(e=>parseFloat(e.style.width));assert.ok(Math.abs(width-100*observed/candidates)<0.001);
-   }
+   assert.equal(await page.locator('#strategy-research-archive, #strategy-archive, #strategy-auto-rows, #simple-details').count(),0);
+   if(strategyTables.version===2){await page.locator('#base-date').selectOption(strategyTables.adaptive.as_of);await waitText(page,'#strategy-families','Tirtas laikymas');await waitText(page,'#simple-action','Sandorio nėra');assert.equal(await page.locator('#strategy-families .strategy-row:visible').count(),strategyTables.adaptive.strategies.length);}
+   else await waitText(page,'#strategy-families','Naujos adaptacinės atrankos suvestinės dar nėra');
+   assert.equal(await page.locator('#strategy-auto details').count(),0);
+   assert.doesNotMatch(await page.locator('#strategy-auto').innerText(),/Kita sesija|2–4 sav\.|4–8 sav\.|SHA|provider|UW/);
+   assert.equal(await page.locator('#strategy-auto input').count(),0);
    await fit(page);
    await openAnalysis(page,'history');assert.equal(await page.locator('#tab-greeks').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#analysis-modes').isVisible(),false);assert.equal(await page.locator('#daily-box').isVisible(),true);assert.equal(await page.locator('#panel-flow').isVisible(),true);assert.equal(await page.locator('#panel-greeks').isVisible(),true);assert.equal(await page.locator('#strategy-auto').isVisible(),false);
    const originalDate=await page.locator('#base-date').inputValue();
@@ -493,6 +485,14 @@ test('Trade unified mobile and desktop, automatic exact-date research and source
    assert.equal(await page.locator('#panel-simple').isVisible(),true);assert.equal(await page.locator('#strategy-auto').isVisible(),true);
    assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder .trade-finder').isVisible(),false);
    await waitText(page,'#simple-public-results',a.available+'/'+a.expected+' istorinių sesijų');assert.equal(await page.locator('#strategy-families .strategy-row').count(),a.strategies.length);
+   assert.equal(await page.locator('#strategy-families .strategy-row:visible').count(),a.strategies.length);
+   assert.equal(await page.locator('#strategy-auto details, #strategy-archive, #strategy-research-archive').count(),0);
+   assert.doesNotMatch(await page.locator('#strategy-auto').innerText(),/Kita sesija|2–4 sav\.|4–8 sav\./);
+   assert.ok(await page.locator('#strategy-auto').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'strategy results should start in first screen');
+   assert.ok(await page.locator('#strategy-auto').evaluate(e=>e.compareDocumentPosition(document.querySelector('#risk-lab'))&Node.DOCUMENT_POSITION_FOLLOWING),'strategies precede risk');
+   for(const r of a.strategies){const card=page.locator('.strategy-variant[data-family="'+r.family+'"][data-side="'+r.side+'"]');assert.equal(await card.count(),1);assert.equal(await card.getAttribute('data-status'),r.status);assert.match(await card.innerText(),/Laikymas/);assert.match(await card.innerText(),/DTE mediana/);assert.match(await card.innerText(),/Nuosmukis/);assert.match(await card.innerText(),/Kainų poros/);}
+   for(const group of await page.locator('.strategy-family').all()){const positions=await group.locator('.strategy-variant').evaluateAll(nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right}}));if(positions.length===2){assert.equal(positions[0].y,positions[1].y);assert.ok(positions[0].right<=positions[1].x);}}
+
    await waitText(page,'#simple-model-context','SPY dienos modelis:');assert.equal(await page.locator('input[type=file]').count(),0);
    assert.ok(await page.locator('#simple-action').evaluate(e=>e.getBoundingClientRect().top<innerHeight),'decision should be visible before charts');
    await fit(page);const earlier=await page.locator('#base-date option').first().getAttribute('value');

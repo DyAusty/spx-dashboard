@@ -1431,8 +1431,8 @@ test('Simple shell remains unavailable, no fabricated clock, recommendation or p
  n['#tab-decision'].click();n['#tab-tradefinder'].click();
  assert.equal(n['#panel-simple'].hidden,false);assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
  assert.equal(n['#tab-tradefinder']['aria-pressed'],'true');
- n['#tab-tradefinder'].click();n['#simple-details'].click();assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
- chooseAnalysis(n,'history');n['#tab-tradefinder'].click();n['#simple-details'].click();assert.equal(n['#panel-history'].hidden,true);assert.equal(n['#panel-simple'].hidden,false);
+ n['#tab-tradefinder'].click();assert.equal(n['#panel-tradefinder'].hidden,false);assert.equal(n['#panel-decision'].hidden,true);
+ chooseAnalysis(n,'history');n['#tab-tradefinder'].click();assert.equal(n['#panel-history'].hidden,true);assert.equal(n['#panel-simple'].hidden,false);
  assert.equal(n['#base-date'].value,base);assert.equal(n['#target-date'].value,target);
 });
 
@@ -1469,7 +1469,7 @@ test('Simple private collection binds exact NY date, retains independent horizon
  n['#target-date'].value='2027-01-04';n['#target-date'].change();v=n['#simple-groups'].innerHTML;assert.match(v,/near-call/);assert.doesNotMatch(v,/custom-study/);assert.match(v,/Pasirinktai datai nėra/);
  n['#base-date'].value='2026-12-21';n['#base-date'].change();assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);assert.match(n['#simple-reason'].textContent,/nesutampa/);
  n['#base-date'].value='2026-12-24';n['#base-date'].change();assert.match(n['#simple-groups'].innerHTML,/near-call/);
- n['#simple-details'].click();n['#tab-tradefinder'].click();assert.match(n['#simple-groups'].innerHTML,/near-call/);x.clearSimpleFile();assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);
+ n['#tab-tradefinder'].click();assert.match(n['#simple-groups'].innerHTML,/near-call/);x.clearSimpleFile();assert.doesNotMatch(n['#simple-groups'].innerHTML,/near-call/);
 });
 test('Simple private collection rejects unsafe fields, counts, identity, version and stale async file reads',async()=>{
  const x=setup(),n=x.nodes;await x.ok(data);n['#base-date'].value='2026-12-24';n['#base-date'].change();n['#tab-tradefinder'].click();
