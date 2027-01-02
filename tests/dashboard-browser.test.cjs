@@ -555,6 +555,7 @@ test('SPX anchor schema preserves exact original parity and discrete expiry colo
  const wrongSpot=clone(q);wrongSpot.basis.original_spots[1]-=100;assert.equal(f.validDaySurface(wrongSpot,r),false);
  assert.equal(f.validDaySurface(p,r),false);assert.equal(f.validDaySurface(q,row),false);
  // January 4 actual Expiry is zero through 15:30; no event colour may smear into that cell.
+ for(let k=0;k<4;k++){assert.deepEqual(Array.from(f.dayRGB(-10,10,k)),[195,50,62]);assert.deepEqual(Array.from(f.dayRGB(10,10,k)),[18,180,132]);assert.deepEqual(Array.from(f.dayRGB(0,10,k)),[19,29,44]);}
  const scale=Math.max(...p.cells.flatMap(a=>a.slice(1).map(c=>Math.abs(c[3][0]))));
  f.dayGradient(p,3,1,scale);
  const px=(x,y)=>Array.from(rgba.slice(4*(y*510+x),4*(y*510+x)+3));

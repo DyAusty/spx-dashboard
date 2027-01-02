@@ -56,7 +56,7 @@
  const dayGradientCache=new Map();
  function dayRGB(value,scale,k){
   if(value===null)return [35,48,71];
-  const base=[19,29,44],dest=k===0?(value<0?[195,50,62]:[18,180,132]):(value<0?[7,150,192]:[244,183,43]);
+  const base=[19,29,44],dest=value<0?[195,50,62]:[18,180,132];
   const strength=Math.sqrt(Math.min(1,Math.abs(value)/scale));return base.map((x,i)=>Math.round(x+(dest[i]-x)*strength));
  }
  function dayColor(value,scale,k){return 'rgb('+dayRGB(value,scale,k).join(',')+')';}
