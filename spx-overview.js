@@ -106,7 +106,8 @@
   for(const s of rs){const row=document.createElement('div'),bar=document.createElement('span'),stick=document.createElement('i'),b=document.createElement('b'),v=s[k+2][0],w=50*Math.abs(v)/max;stick.style.width=w+'%';stick.style.left=(v<0?50-w:50)+'%';stick.style.background=v<0?'#f68e84':'#52cdb6';bar.append(stick);b.textContent=fmt(v/100);row.append(String(s[0]),bar,b);q('strike-list').append(row);}
  }
  function render(){
-  const trade=typeof activeDashboardTab!=='undefined'&&activeDashboardTab==='tradefinder';root.classList.toggle('combined-trade',trade);if(trade)return;
+  const trade=typeof activeDashboardTab!=='undefined'&&activeDashboardTab==='tradefinder';root.classList.toggle('combined-trade',trade);
+  const activeRow=rows.find(x=>x[0]===selected());if(activeRow&&!targetChosen&&day(activeRow[3])&&activeRow[3]>activeRow[0]&&targetEl.value!==activeRow[3]){targetEl.value=activeRow[3];renderTarget(activeRow[0],availableBase(activeRow[0]));return;}if(trade)return;
   if(!rows.length){q('coverage').textContent=lastError?'SPX duomenys nepasiekiami.':'Įkeliama…';return;}
   for(const o of baseEl.options)o.textContent=o.value;
   const r=rows.find(x=>x[0]===selected());if(!r){q('coverage').textContent='N/A · nėra šios SPX datos';q('day-chart').innerHTML='';q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent='N/A';q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;q('total').replaceChildren();for(const k of ['price-chart','expiry-chart','history-chart','map'])q(k).innerHTML='';q('selected').textContent='N/A';q('strike-list').replaceChildren();return;}

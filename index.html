@@ -3276,7 +3276,7 @@ function renderBase(){
  if(idx>=0){sel.value=idx;userSelected=true;draw();}
  else if(day){drawVol({date:day});drawDecision({date:day});renderGreekBenchmark({date:day});}
  targetEl.disabled=!validCalendarDate(day);targetEl.min=nextDay(day);
- if(!targetChosen||!validCalendarDate(targetEl.value)||targetEl.value<=day){targetEl.value=b?nyDay(b.forward.target):dailyFeed?.target(day)||'';targetChosen=false;}
+ if(!targetChosen||!validCalendarDate(targetEl.value)||targetEl.value<=day){const nextSession=document.body?.classList?.contains?.('combined-spx')?dailyFeed?.target(day):'';targetEl.value=validCalendarDate(nextSession)&&nextSession>day?nextSession:b?nyDay(b.forward.target):dailyFeed?.target(day)||'';targetChosen=false;}
  if(!b&&dailyFeed?.dates.has(day)){renderExpiry(null,'');renderTarget(day,b);baseStatus.textContent=(publicForwardState==='empty'?'No reconstructed dates in this aggregate · ':publicForwardState==='unavailable'?'Forward data unavailable · ':'')+day+' · '+dailyFeed.selectedLabel(day)+' · Detali ateities išklotinė kol kas N/A';return;}
  if(!b){renderExpiry(null,'No reconstructed forward data for this date.');baseStatus.textContent=publicForwardState==='unavailable'?'Forward data unavailable · automatic source pending.':publicForwardState==='empty'?'No reconstructed dates in this aggregate. Historical dates only.':publicForwardState==='loading'?'Loading GitHub forward data…':day?'Forward calculation pending for '+day:'No forward data available.';if(publicForwardState!=='loading')baseStatus.textContent+=' · source update N/A';renderTarget(day,b);return;}
  renderExpiry(b.expiry,'GITHUB AGGREGATE ·');
@@ -3836,4 +3836,4 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  }
  refresh();setInterval(()=>{if(!document.hidden)refresh()},300000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
-})();</script><script src="spx-overview.js?v=2b9f9f48"></script></html>
+})();</script><script src="spx-overview.js?v=04db4339"></script></html>
