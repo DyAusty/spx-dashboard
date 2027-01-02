@@ -32,7 +32,7 @@
  }
  function positionMap(d,r,k){
   const svg=q('map');q('map-title').textContent='Pozicijų žemėlapis · '+labels[k];
-  if(!d){svg.innerHTML='';q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
+  if(!d){svg.innerHTML='';q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
   const j=d.expiries.findIndex(e=>e[0]===target()),start=j>=8?Math.min(j-4,d.expiries.length-8):0,ex=d.expiries.slice(Math.max(start,0),Math.max(start,0)+8);
   const xmap=ex.map(e=>new Map(e[8].map(x=>[x[0],x[k+2]]))),strikeSet=[...new Set(ex.flatMap(e=>e[8].map(x=>x[0])))].sort((a,b)=>Math.abs(a-r[1])-Math.abs(b-r[1])).slice(0,13).sort((a,b)=>b-a);
   if(!strikeSet.length){svg.innerHTML='';return;}
@@ -48,7 +48,7 @@
    for(const [a,exp] of ex.entries()){const val=xmap[a].get(s),v=val?.[0],rad=val?.[1],x=x0+a*w,ok=v!==undefined&&v!==null,fill=ok?(v<0?'#c95456':v>0?'#219e87':'#334155'):'#18283e',alpha=ok?Math.max(.20,Math.abs(v)/max):1,amb=ok&&rad!==null&&Math.abs(v)<=rad;out+='<g class="cs-click" data-cs-expiry="'+exp[0]+'" tabindex="0" role="button" aria-label="'+exp[0]+' strike '+s+' · '+(ok?fmt(v/100):'N/A')+'"><rect x="'+(x+2)+'" y="'+(y+1)+'" width="'+(w-4)+'" height="'+(rowH-2)+'" rx="3" fill="'+fill+'" fill-opacity="'+alpha+'"/>'+(amb?'<rect x="'+(x+2)+'" y="'+(y+1)+'" width="'+(w-4)+'" height="'+(rowH-2)+'" rx="3" fill="url(#cs-hatch)"/>':'')+'<title>'+exp[0]+' · '+s+' · '+(ok?fmt(v/100)+' mln. USD ± '+fmt(rad/100):'N/A')+'</title></g>';}
   }
   const py=top+closest*rowH+rowH/2;out+='<path d="M5 '+py+'H598" stroke="#f5c46b" stroke-width="1.7" stroke-dasharray="4 3"/>';
-  svg.innerHTML=out;q('map-note').textContent='SPX '+fmt(r[1])+' · geltona linija ties artimiausiu strike. '+(chosen?'Kairėje '+chosen[0]:'Kairėje visi galiojimai')+' · žalia teigiama, raudona neigiama, dryžiai – intervalas kerta nulį. Galiojimai, ne būsimų kainų scenarijus.';
+  svg.innerHTML=out;q('map-note').textContent='';q('map-note').hidden=true;
  }
  function strike(d,r,k){const e=d?.expiries.find(a=>a[0]===target());q('strike-title').textContent='Strike · '+(target()||'pasirink galiojimą');q('strike-list').replaceChildren();if(!e){q('selected').textContent='N/A · nėra šio galiojimo išklotinės.';return;}
   const value=e[k+2];q('selected').textContent=labels[k]+' '+(value[0]===null?'N/A':fmt(value[0]/100)+' mln. USD')+' · '+(value[1]===null?'':'± '+fmt(value[1]/100)+' mln. USD · ')+e[1]+' grupės';const rs=e[8].filter(x=>x[k+2][0]!==null).sort((a,b)=>Math.abs(b[k+2][0])-Math.abs(a[k+2][0])).slice(0,12).sort((a,b)=>a[0]-b[0]),max=Math.max(1,...rs.map(x=>Math.abs(x[k+2][0])));
