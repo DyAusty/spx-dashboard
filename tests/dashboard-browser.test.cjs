@@ -20,6 +20,8 @@ const money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
+ else if(p==='/spx-overview.js'&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/javascript'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if((p==='/data/spx-combined.json'||p==='/data/spx-combined-index.json'||/^\/data\/spx-combined\/\d{4}-\d{2}-\d{2}-(matched|single)\.json$/.test(p)||/^\/data\/expiry-strikes\/(SPX24|SPX|SPXW|SPY)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if((p==='/data/model-latest.json'||p==='/data/spy-model-daily.json'||p==='/data/spy-rate-repricing.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/daily.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/daily.json')));}
  else if(p==='/data/strategy-results.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/strategy-results.json')));}
@@ -60,7 +62,7 @@ async function fit(page){assert.ok(await page.evaluate(()=>document.documentElem
 test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and offline fallback',async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
  try{
- browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
+ browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/?legacy=1';
  for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
   const context=await browser.newContext(opts);
   try{
@@ -304,7 +306,7 @@ test('real mobile and desktop: direct data, tabs, no fake dates, file/paste and 
 test('DVS025a real mobile/desktop exact historical series, prefix, coverage and loading states',async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
  try{
-  browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
+  browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/?legacy=1';
   const original=JSON.parse(fs.readFileSync(path.join(root,'data/daily.json')));
   for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
    const context=await browser.newContext(opts);
@@ -365,13 +367,13 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     // inline script in dashboard-daily-selection.test.cjs. Here verify actual
     // Chromium rendering of both valid payloads and initial network failure,
     // avoiding a headless document.visibilitychange/timer synchronization race.
-    await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-metric').selectOption('GEX');
+    await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-expiry').selectOption('');await page.locator('#daily-metric').selectOption('GEX');
     const before=await page.locator('#daily-plot').innerHTML();
     const appended=structuredClone(original);appended.series.SPY_flow.push(['2099-12-31',1,2,3]);if(appended.version===3)appended.expiry_days.SPY_flow.push(['2099-12-31',[1,15]]);
     let response={status:200,body:JSON.stringify(appended)};
     await page.route('**/data/daily.json',r=>r.fulfill({status:response.status,contentType:'application/json',body:response.body}));
     await page.reload();await waitText(page,'#daily-state','ne rinkos data');await page.waitForFunction(()=>document.querySelector('#base-date').value==='2099-12-31');
-    await openAnalysis(page,'history');await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-metric').selectOption('GEX');
+    await openAnalysis(page,'history');await page.locator('#base-date').selectOption(d);await page.locator('#daily-series').selectOption('SPX24');await page.locator('#daily-expiry').selectOption('');await page.locator('#daily-metric').selectOption('GEX');
     assert.equal(await page.locator('#daily-plot').innerHTML(),before);assert.doesNotMatch(await page.locator('#daily-info').textContent(),/2099/);assert.doesNotMatch(await page.locator('#daily-span').textContent(),/2099/);
     await page.locator('#daily-coverage > summary').click();await waitText(page,'#daily-coverage-list','SPY · modelis');assert.equal(await page.locator('#daily-coverage-list li').count(),6);
     await waitText(page,'#daily-coverage-list','2099-12-31');assert.match(await page.locator('#daily-coverage-list').textContent(),/SPXW · modelis.*SPY · sandorių kiekiai.*SPXW · sandorių kiekiai/);await fit(page);
@@ -391,7 +393,7 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
 test('DVS028d real historical same-generation selection, isolation and exact target',async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
  try{
-  browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
+  browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/?legacy=1';
   const historical=JSON.parse(fs.readFileSync(path.join(root,'data/model-detail/2026-12-24.json'))),latest=JSON.parse(fs.readFileSync(path.join(root,'data/model-detail/2026-12-31.json')));
   assert.equal(historical.generation_start,latest.generation_start);
   assert.deepEqual([historical.expiry_schedule.supplied_rows,historical.strikes.length,historical.expiries.length,historical.endpoints.length],[8688,611,20,12]);
@@ -434,5 +436,21 @@ test('DVS028d real historical same-generation selection, isolation and exact tar
     await page.locator('#daily-expiry').selectOption('');await waitText(page,'#daily-levels','Visi 611 lygiai');assert.equal(await page.locator('#base-date').inputValue(),'2026-12-24');assert.doesNotMatch(await page.locator('#base-status').textContent(),/pilnas SPX modelio pjūvis/);await fit(page);assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test('Combined SPX chart-first mobile and desktop exact actual expiry and SPY trade separation',async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));let browser;
+ try{browser=await chromium.launch({headless:true});const url='http://127.0.0.1:'+server.address().port+'/';
+ for(const opts of [{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},{viewport:{width:1365,height:768}}]){
+   const context=await browser.newContext(opts);try{
+    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);
+    await waitText(page,'#cs-coverage','2026-12-31');await waitText(page,'#cs-expiry-range','55 galiojimų');assert.equal(await page.locator('#tab-greeks').textContent(),'SPX');assert.equal(await page.locator('#daily-box').isVisible(),false);assert.equal(await page.locator('#combined-spx-view').isVisible(),true);assert.match(await page.locator('#cs-total').textContent(),/1.?993,41/);assert.ok(await page.locator('#cs-price-chart path').count()>0);assert.ok(await page.locator('#cs-map [data-cs-expiry]').count()>0);assert.ok(await page.locator('#cs-history-chart [data-cs-day]').count()===30);
+    await page.locator('#cs-expiry-chart [data-cs-expiry="2027-01-04"]').click();await waitText(page,'#cs-selected','2 220,19');assert.equal(await page.locator('#target-date').inputValue(),'2027-01-04');assert.ok(await page.locator('#cs-strike-list > div').count()>0);const first=await page.locator('#cs-strike-list').textContent();
+    await page.locator('#target-date').fill('2027-01-15');await waitText(page,'#cs-selected','1 989,57');assert.notEqual(await page.locator('#cs-strike-list').textContent(),first);await fit(page);
+    await page.locator('#tab-tradefinder').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),false);assert.equal(await page.locator('#panel-tradefinder').isVisible(),true);await page.locator('#tab-greeks').click();assert.equal(await page.locator('#combined-spx-view').isVisible(),true);
+    await page.locator('#base-date').selectOption('2024-12-31');await waitText(page,'#cs-coverage','nepilna aprėptis 1/2');await waitText(page,'#cs-expiry-range','galiojimų');await fit(page);assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+ }
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 });
