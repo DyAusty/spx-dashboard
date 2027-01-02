@@ -15,6 +15,7 @@ on:
       - 'data/gamma-surface.json'
       - 'data/charm-surface.json'
       - 'data/flows.json'
+      - 'data/spy-rate-repricing.json'
 permissions:
   contents: read
 concurrency:

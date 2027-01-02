@@ -20,7 +20,7 @@ const money=x=>(x<0?'−':x>0?'+':'')+(Math.abs(x)/1e6).toLocaleString('en-US',{
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://127.0.0.1').pathname;
  if(p==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(index);}
- else if((p==='/data/model-latest.json'||p==='/data/spy-model-daily.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
+ else if((p==='/data/model-latest.json'||p==='/data/spy-model-daily.json'||p==='/data/spy-rate-repricing.json'||p==='/data/model-levels-index.json'||/^\/data\/model-levels\/(SPX24|SPX|SPXW|SPY)-\d{4}-\d{2}-w[1-5]\.json$/.test(p)||/^\/data\/model-detail\/\d{4}-\d{2}-\d{2}\.json$/.test(p))&&fs.existsSync(path.join(root,p.slice(1)))){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,p.slice(1))));}
  else if(p==='/data/daily.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/daily.json')));}
  else if(p==='/data/strategy-results.json'){res.writeHead(200,{'content-type':'application/json'});res.end(fs.readFileSync(path.join(root,'data/strategy-results.json')));}
  else if(p==='/data/flows.json'){res.writeHead(200,{'content-type':'application/json'});res.end(json);}
@@ -317,14 +317,22 @@ test('DVS025a real mobile/desktop exact historical series, prefix, coverage and 
     const e=spyIndex.entries.find(e=>e.series==='SPY'&&e.dates.includes('2026-12-29'));
     const part=JSON.parse(fs.readFileSync(path.join(root,e.file))),g=part.rows.find(r=>r[0]==='2026-12-29');
     await waitText(page,'#daily-levels','Visi '+g[2].length+' lygiai');assert.equal(await page.locator('#daily-levels > div').count(),2);await fit(page);
+    const rates=JSON.parse(fs.readFileSync(path.join(root,'data/spy-rate-repricing.json')));
     for(const day of ['2026-12-30','2026-12-31']){
-      await page.locator('#base-date').selectOption(day);const r=spy.rows.find(x=>x[0]===day);
-      await waitText(page,'#daily-meta','Trūksta palūkanų konteksto');assert.equal(await page.locator('#base-date').inputValue(),day);
-      assert.equal(await page.locator('#daily-values > div > b').filter({hasText:'N/A'}).count(),7);
-      assert.equal(await page.locator('#daily-expiry option').count(),r[10].length+1);
-      assert.doesNotMatch(await page.locator('#daily-plot').innerHTML(),new RegExp('<title>'+day));
-      await waitText(page,'#bench-rows','N/A');await fit(page);
+      await page.locator('#base-date').selectOption(day);const r=rates.rows.find(x=>x[0]===day),stale=r[1]==='one_calendar_day_stale_sensitivity';
+      await waitText(page,'#daily-meta',stale?'vieną dieną senesnė prielaida':'ankstesnės dienos palūkanų kontekstas');assert.equal(await page.locator('#base-date').inputValue(),day);
+      assert.equal(await page.locator('#daily-values > div > b').filter({hasText:'N/A'}).count(),0);
+      assert.match(await page.locator('#daily-values').textContent(),new RegExp(r[5][3][2]+'/'+r[5][1]+' kontr.'));
+      assert.equal(await page.locator('#daily-expiry option').count(),r[5][10].length+1);
+      await waitText(page,'#daily-levels','Visi '+r[6][2].length+' lygiai');
+      assert.ok(await page.locator('#daily-plot rect[data-rate-mode="'+r[1]+'"]').count());
+      if(stale){assert.ok(await page.locator('#daily-plot rect[data-rate-mode="'+r[1]+'"][stroke="#f5c46b"]').count());await waitText(page,'#daily-span','geltonas kontūras');}
+      await waitText(page,'#bench-context',stale?'senesnė prielaida':'palūkanų kontekstas');await fit(page);
     }
+    await page.locator('#base-date').selectOption('2026-12-29');assert.doesNotMatch(await page.locator('#daily-meta').textContent(),/prielaida|palūkanų kontekstas/);assert.equal(await page.locator('#daily-plot rect[data-rate-mode]').count(),0);
+    // Independent rate source outage keeps frozen original N/A and exact date/expiry.
+    await page.route('**/data/spy-rate-repricing.json',r=>r.fulfill({status:503,body:'Unavailable'}));await page.reload();await waitText(page,'#daily-coverage-list','SPY · modelis');await openAnalysis(page,'history');await page.locator('#base-date').selectOption('2026-12-31');await page.locator('#daily-series').selectOption('SPY');
+    await waitText(page,'#daily-meta','Trūksta palūkanų konteksto');assert.equal(await page.locator('#daily-values > div > b').filter({hasText:'N/A'}).count(),7);assert.equal(await page.locator('#base-date').inputValue(),'2026-12-31');assert.equal(await page.locator('#daily-expiry option').count(),36);await waitText(page,'#daily-levels','Visi 467 lygiai');await fit(page);await page.unroute('**/data/spy-rate-repricing.json');
     await page.locator('#daily-series').selectOption('SPY_flow');assert.equal(await page.locator('#daily-values > div').count(),3);assert.equal(await page.locator('#daily-levels > div').count(),0);
     // Exact 2024 date, deliberately unavailable SPY series. No silent newest/root fallback.
     const d=original.series.SPX24[0][0], next=original.series.SPX24[1][0];

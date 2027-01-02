@@ -25,21 +25,21 @@ class Node{
  addEventListener(ev,fn){this[ev]=fn;}
  before(){}
 }
-function setup(payload=source(),spyFixture=null){
+function setup(payload=source(),spyFixture=null,rateFixture=null){
  const ids='box state series metric expiry info content meta values plot span levels note coverage coverage-list'.split(' ');
  const nodes=Object.fromEntries(ids.map(k=>[k,new Node(k)]));
- const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick,spyCurrent=spyFixture,spyFail=false;
+ const date=new Node('date');date.value='2024-02-02';let current=payload, fail=false,tick,spyCurrent=spyFixture,spyFail=false,rateCurrent=rateFixture,rateFail=false;
  const target=new Node('target');const context={baseEl:date,targetEl:target,targetChosen:false,renderTarget(){},availableBase(){},publicBases:[],publicForwardState:'ready',activeDashboardTab:'history',legacyDay:()=>false,dailyFeed:null,
   document:{getElementById:id=>nodes[id.slice(6)],querySelector:()=>new Node('panel'),createElement:()=>new Node('created'),body:{classList:{toggle(){}}},addEventListener(){},hidden:false},
   Option:function(s,v){this.value=v??s;this.textContent=s;},
   initBase(){this.dailyFeed.show(date.value)},renderBase(){this.dailyFeed.show(date.value)},
-  fetch:async(url)=>{if(url==='data/spy-model-daily.json')return !spyCurrent||spyFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(spyCurrent)};if(url==='data/model-levels-index.json'&&spyFixture)return {ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'),'utf8'))};if(url.startsWith('data/model-levels/')&&spyFixture){const file=path.join(__dirname,'..',url);if(fs.existsSync(file))return {ok:true,text:async()=>fs.readFileSync(file,'utf8')};return {ok:false};}return fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)};},crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
+  fetch:async(url)=>{if(url==='data/spy-rate-repricing.json')return !rateCurrent||rateFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(rateCurrent)};if(url==='data/spy-model-daily.json')return !spyCurrent||spyFail?{ok:false}:{ok:true,text:async()=>JSON.stringify(spyCurrent)};if(url==='data/model-levels-index.json'&&spyFixture)return {ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/model-levels-index.json'),'utf8'))};if(url.startsWith('data/model-levels/')&&spyFixture){const file=path.join(__dirname,'..',url);if(fs.existsSync(file))return {ok:true,text:async()=>fs.readFileSync(file,'utf8')};return {ok:false};}return fail?{ok:false}:{ok:true,text:async()=>JSON.stringify(current)};},crypto:require('node:crypto').webcrypto,TextEncoder,AbortController,setTimeout,clearTimeout,setInterval:fn=>{tick=fn}
  };
  // Bind top-level functions to the VM object regardless of strict mode.
  context.initBase=()=>context.dailyFeed.show(date.value);context.renderBase=context.initBase;
  vm.runInNewContext(script,context);
  const settle=()=>new Promise(setImmediate);
- return {nodes,date,context,settle,select(key){nodes.series.value=key;nodes.series.onchange()},choose(d){date.value=d;context.dailyFeed.show(d)},async refresh(next,offline=false){current=next;fail=offline;tick();await settle()},async refreshSpy(next,offline=false){spyCurrent=next;spyFail=offline;tick();await settle()}};
+ return {nodes,date,context,settle,select(key){nodes.series.value=key;nodes.series.onchange()},choose(d){date.value=d;context.dailyFeed.show(d)},async refresh(next,offline=false){current=next;fail=offline;tick();await settle()},async refreshSpy(next,offline=false){spyCurrent=next;spyFail=offline;tick();await settle()},async refreshRate(next,offline=false){rateCurrent=next;rateFail=offline;tick();await settle()}};
 }
 test('DVS025a exact selected series, missing clears, prefix chart, and target never falls back',async()=>{
  const x=setup();await x.settle();
@@ -90,4 +90,22 @@ test('DVS028a SPY actual signed model, exact missing rate days and no historical
  x.select('SPY_flow');x.choose('2026-03-19');assert.equal(n.values.children.length,3);assert.equal(n.levels.children.length,0);
  x.select('SPY');x.choose('2026-12-29');const chart=n.plot.innerHTML;const altered=structuredClone(p);altered.rows[0][3][0]=42;await x.refreshSpy(altered);assert.equal(n.plot.innerHTML,chart);assert.match(n.info.textContent,/paskutinė gauta SPY suvestinė/);
  await x.refreshSpy(p);assert.doesNotMatch(n.info.textContent,/paskutinė gauta/);
+});
+
+test('DVS028b exact rate overlay, stale marker, original group and outage fall closed',async()=>{
+ const p=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/spy-model-daily.json'),'utf8'));
+ const rate=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data/spy-rate-repricing.json'),'utf8'));
+ const x=setup(source(),p,rate);await x.settle();const n=x.nodes,c=x.context;
+ x.select('SPY');x.choose('2026-12-29');const original=n.values.textContent;
+ x.choose('2026-12-30');for(let i=0;i<80&&!n.meta.textContent.includes('ankstesnės dienos palūkanų kontekstas');i++)await new Promise(r=>setTimeout(r,5));
+ assert.match(n.meta.textContent,/4,50 % · ankstesnės dienos palūkanų kontekstas/);assert.match(n.values.textContent,/2896\/10185 kontr./);assert.equal(n.values.children.filter(v=>v.children[1].textContent==='N/A').length,0);
+ assert.match(n.levels.textContent,/Visi 491 lygiai/);assert.equal(n.expiry.children.length,35);assert.match(n.plot.innerHTML,/data-rate-mode="strict_prior_date"/);
+ x.choose('2026-12-31');assert.match(n.meta.textContent,/4,50 % · vieną dieną senesnė prielaida/);assert.match(n.values.textContent,/2814\/10005 kontr./);assert.match(n.levels.textContent,/Visi 467 lygiai/);assert.equal(n.expiry.children.length,36);
+ assert.match(n.plot.innerHTML,/data-rate-mode="one_calendar_day_stale_sensitivity" stroke="#f5c46b"/);assert.match(n.span.textContent,/geltonas kontūras/);
+ assert.equal(c.dailyFeed.benchmarkRows('2026-12-31').rows.find(r=>r.date==='2026-12-31').gamma,rate.rows[1][5][5][0]);
+ assert.equal(c.dailyFeed.benchmarkRows('2027-01-04').rows.find(r=>r.date==='2026-12-31').gamma,null);
+ x.choose('2026-12-29');assert.equal(n.values.textContent,original);assert.doesNotMatch(n.plot.innerHTML,/data-rate-mode/);x.choose('2026-12-31');
+ const wrong=structuredClone(rate);wrong.rows[1][6][2][0][0]-=0.01;await x.refreshRate(wrong);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(n.values.children.filter(v=>v.children[1].textContent==='N/A').length,7);assert.equal(n.expiry.children.length,36);
+ await x.refreshRate(rate);assert.match(n.meta.textContent,/senesnė prielaida/);await x.refreshRate(rate,true);assert.match(n.meta.textContent,/Trūksta palūkanų konteksto/);assert.equal(x.date.value,'2026-12-31');assert.doesNotMatch(n.plot.innerHTML,/data-rate-mode/);
+ await x.refreshRate(rate);assert.match(n.meta.textContent,/senesnė prielaida/);x.select('SPY_flow');x.choose('2026-03-19');assert.equal(n.values.children.length,3);assert.doesNotMatch(n.meta.textContent,/prielaida/);
 });

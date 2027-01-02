@@ -639,7 +639,7 @@ function renderGreekBenchmark(s){
  if(actual){s=actual.rows.find(r=>r.date===date)||{date};}
  const spy=actual?.basis==='spy_elapsed';
  const stats=greekBenchmark(s,selected,actual?.rows||rows,spy);
- benchEl('context').textContent=date+' · '+stats[0].earlier+' earlier archived sessions only. '+(actual?actual.label+' · Vanna +1 IV pp. ':'')+(spy?'Charm · elapsed 24h.':'Charm matched by next-session calendar gap.');
+ benchEl('context').textContent=date+' · '+stats[0].earlier+' earlier archived sessions only. '+(actual?actual.label+' · Vanna +1 IV pp. ':'')+(spy?'Charm · elapsed 24h.':'Charm matched by next-session calendar gap.')+(actual?.rateContext?' · '+actual.rateContext:'');
  const num=v=>v===null?'N/A':(Math.abs(v)/1e6).toLocaleString('en-US',{maximumFractionDigits:2});
  benchEl('rows').innerHTML=stats.map(d=>{
   const magnitude=d.current===null?null:Math.abs(d.current);
@@ -3301,11 +3301,13 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  const spyLabels=['GEX','DEX','Gamma · +1 % linijinė','Charm · 24 val.','Vanna · +1 IV p. p.','Vega · +1 IV p. p. premija','Theta · 24 val. premija'];
  const fmt=x=>x.toLocaleString('lt-LT',{maximumFractionDigits:2});
  let data, spyData, rows, flow, signedSpy, labels, spyPending=false,spyLast='',spyState='loading';
+ let rateData=null,ratePrior=null,ratePending=false;
  function render(){
   if(!rows)return;
   const i=rows.findIndex(r=>r[0]===date.value), row=rows[i], start=Math.max(0,i-29), k=metric.selectedIndex;
   if(!row)return;
-  q('meta').textContent=flow?'Kontraktų kiekis · RTH':signedSpy?'Mln. USD · SPY · '+row[1]+' kontraktų'+(row[2]?'':' · Trūksta palūkanų konteksto'):('Mln. USD · tikslas '+row[1]+(row[2]?' · istorijos spragos: '+row[2]:''));
+  const rate=signedSpy?effectiveRate(row[0]):null;
+  q('meta').textContent=flow?'Kontraktų kiekis · RTH':signedSpy?'Mln. USD · SPY · '+row[1]+' kontraktų'+(rate?' · '+rateLabel(rate):row[2]?'':' · Trūksta palūkanų konteksto'):('Mln. USD · tikslas '+row[1]+(row[2]?' · istorijos spragos: '+row[2]:''));
   q('values').replaceChildren(...labels.map((name,j)=>{
     const card=document.createElement('div'),b=document.createElement('b'),sub=document.createElement('small');
     const [v,u,full]=flow?[row[j+1],0,true]:signedSpy?[row[j+3][0],row[j+3][1],row[j+3][3]]:row[j+3];
@@ -3315,13 +3317,14 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   }));
   const values=rows.slice(start,i+1).map(r=>flow?r[1+k]:r[3+k][0]===null?null:r[3+k][0]/1e6);
   const max=Math.max(0.000001,...values.filter(Number.isFinite).map(Math.abs)),w=600/values.length;
-  const plot=q('plot');plot.setAttribute('aria-label',labels[k]+' · '+values.length+' ses.');
+  const plot=q('plot'),stale=!!signedSpy&&rows.slice(start,i+1).some(r=>effectiveRate(r[0])?.[1]==='one_calendar_day_stale_sensitivity');plot.setAttribute('aria-label',labels[k]+' · '+values.length+' ses.'+(stale?' · pažymėta senesnė prielaida':''));
   plot.innerHTML='<path d="M0 60H600" stroke="#587090"/>'+values.map((v,j)=>{
    if(v===null)return '';
    const h=Math.abs(v)*56/max;
-   return '<rect x="'+(j*w+w*.09)+'" y="'+(v<0?60:60-h)+'" width="'+(w*.82)+'" height="'+h+'" fill="'+(flow?'#84baff':v<0?'#f68e84':'#52cdb6')+'"><title>'+rows[start+j][0]+' · '+fmt(v)+'</title></rect>';
+   const rr=signedSpy?effectiveRate(rows[start+j][0]):null,marked=rr?.[1]==='one_calendar_day_stale_sensitivity';
+   return '<rect x="'+(j*w+w*.09)+'" y="'+(v<0?60:60-h)+'" width="'+(w*.82)+'" height="'+h+'" fill="'+(flow?'#84baff':v<0?'#f68e84':'#52cdb6')+'"'+(rr?' data-rate-mode="'+rr[1]+'"':'')+(marked?' stroke="#f5c46b" stroke-width="2" stroke-dasharray="3 2"':'')+'><title>'+rows[start+j][0]+' · '+fmt(v)+(rr?' · '+rateLabel(rr):'')+'</title></rect>';
   }).join('');
-  q('span').textContent=labels[k]+' · '+rows[start][0]+' – '+row[0]+' · '+values.length+' ses. · '+(flow?'vnt.':'mln. USD')+(signedSpy?' · '+values.filter(Number.isFinite).length+'/'+values.length+' su reikšme':'');
+  q('span').textContent=labels[k]+' · '+rows[start][0]+' – '+row[0]+' · '+values.length+' ses. · '+(flow?'vnt.':'mln. USD')+(signedSpy?' · '+values.filter(Number.isFinite).length+'/'+values.length+' su reikšme':'')+(stale?' · geltonas kontūras: senesnė prielaida':'');
   levels(row,k);q('note').textContent=flow?'Tik sandorių kiekiai. Apsidraudimo skaičiavimo šiai serijai nėra. Neklasifikuoti kiekiai rodomi atskirai.':signedSpy?'SPY sąlyginis modelis, ne rinkos formuotojų tikros pozicijos. Linijinė Gamma +1 %, Charm ir Theta per 24 val.; Vega ir Theta yra premijos pokytis, ne hedge. N/A nėra nulis. Žemiau atskirai rodomi SPX ateities scenarijai.':'Bendras hedge iki kitos sesijos, kai SPX +1 % ir IV +1 p. p. Teigiamas – pirkimas, neigiamas – pardavimas. Modelio centras ± neaiškios krypties poveikis. Dalinė aprėptis reiškia, kad dalis pozicijų neįvertinta. Pradinė pozicija lygi nuliui. Faktinis duomenų gavimo laikas nepatvirtintas.';
  }
 
@@ -3344,7 +3347,7 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
  function refreshLevelIndex(){
   if(levelIndexPending||Date.now()-levelIndexAt<300000)return;
   levelIndexPending=true;levelIndexAt=Date.now();
-  fetch('data/model-levels-index.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.json();}).then(p=>{if(!validLevelIndex(p))throw Error('schema');levelIndex=p;const k=exactKey(date.value);if(k)requestLevel(date.value,k);}).catch(()=>{}).finally(()=>{levelIndexPending=false;});
+  fetch('data/model-levels-index.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('fetch');return r.json();}).then(p=>{if(!validLevelIndex(p))throw Error('schema');levelIndex=p;const k=exactKey(date.value);if(k)requestLevel(date.value,k);requestRateLevels();}).catch(()=>{}).finally(()=>{levelIndexPending=false;});
  }
  function requestLevel(day,key){
   if(!['SPX24','SPX','SPXW','SPY'].includes(key))return;
@@ -3355,7 +3358,8 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),n=>n.toString(16).padStart(2,'0')).join('');
    if(hash!==e.sha256)throw Error('digest');
    const p=JSON.parse(raw);if(!validLevelPartition(p,e))throw Error('schema');levelCache.set(e.sha256,p);
-   if(date.value===day&&exactKey(day)===key&&rows?.some(r=>r[0]===day))render();
+   if(key==='SPY'&&exactKey(date.value)==='SPY')refreshRateDisplay();
+   else if(date.value===day&&exactKey(day)===key&&rows?.some(r=>r[0]===day))render();
   }).catch(()=>{levelFailed.set(e.sha256,Date.now());}).finally(()=>levelPending.delete(e.sha256));
  }
  function fullLevels(day,key,metric){
@@ -3367,7 +3371,8 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   }
   const e=detailEntry(day,key),p=e&&levelCache.get(e.sha256),row=p?.rows.find(r=>r[0]===day);
   if(key==='SPY'&&row){const expected=spyData?.rows.find(r=>r[0]===day);if(!expected||row[2].reduce((a,v)=>a+v[1],0)!==expected[1])return null;const offsets=row[3].map(v=>(Date.parse(v[0]+'T00:00:00Z')-Date.parse(day+'T00:00:00Z'))/86400000).filter(n=>n>0);if(JSON.stringify(offsets)!==JSON.stringify(expected[10]))return null;}
-  return row?[row[2],row[3]].map(rs=>rs.map(r=>[r[0],...r[2+metric]])):null;
+  const use=key==='SPY'?effectiveRate(day)?.[6]||row:row;
+  return use?[use[2],use[3]].map(rs=>rs.map(r=>[r[0],...r[2+metric]])):null;
  }
  function levels(r,k){
   const area=q('levels');area.replaceChildren();if(flow)return;
@@ -3423,7 +3428,8 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   const key=exactKey(day);showExpiries(day,key);
   visible();metric.hidden=!key;group.value=wanted;q('content').hidden=!key;
   if(!key){rows=null;clearDaily();info.textContent=(day||'N/A')+(wanted?' · '+seriesNames[wanted]:'')+' · N/A · nėra šios dienos suvestinės.';return}
-  rows=key==='SPY'?spyData.rows:data.series[key];flow=key.endsWith('_flow');signedSpy=key==='SPY';labels=flow?flows:signedSpy?spyLabels:models;
+  flow=key.endsWith('_flow');signedSpy=key==='SPY';rows=signedSpy?spyDisplayRows():data.series[key];labels=flow?flows:signedSpy?spyLabels:models;
+  if(signedSpy)requestRateLevels();
   const count=rows.findIndex(r=>r[0]===day)+1;
   info.textContent=day+' · '+seriesNames[key]+' · '+count+' ses. iki pasirinktos datos'+(signedSpy&&spyState==='stale'?' · paskutinė gauta SPY suvestinė':'');
   const old=metric.value;metric.replaceChildren(...labels.map(l=>new Option(l,l)));if(labels.includes(old))metric.value=old;
@@ -3477,7 +3483,7 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
   q('coverage').hidden=false;
   dailyFeed={dates:new Set(index.keys()),show,tag:d=>[...new Set(index.get(d).map(k=>names[k]))].join('/'),
    selectedLabel:d=>{const k=exactKey(d);return k?seriesNames[k]:wanted?seriesNames[wanted]+' · N/A':'N/A'},
-   benchmarkRows:d=>{const k=exactKey(d);if(wanted==='SPY'||k==='SPY')return {basis:'spy_elapsed',label:seriesNames.SPY,rows:(spyData?.rows||[]).map(r=>{const o={date:r[0]};for(const [i,n] of [[5,'gamma'],[6,'charm'],[7,'vanna']]){const [center,radius]=r[i];o[n]=center;o[n+'_low']=center===null?null:center-radius;o[n+'_high']=center===null?null:center+radius;}return o;})};if(!k||k.endsWith('_flow'))return null;return {label:seriesNames[k],rows:data.series[k].map(r=>{const o={date:r[0],next_session:r[1]};for(const [i,n] of [[5,'gamma'],[6,'charm'],[7,'vanna']]){const [center,radius]=r[i];o[n]=center;o[n+'_low']=center-radius;o[n+'_high']=center+radius;}return o;})};},
+   benchmarkRows:d=>{const k=exactKey(d);if(wanted==='SPY'||k==='SPY')return {basis:'spy_elapsed',label:seriesNames.SPY,rateContext:effectiveRate(d)?rateLabel(effectiveRate(d)):'',rows:spyDisplayRows(d).map(r=>{const o={date:r[0]};for(const [i,n] of [[5,'gamma'],[6,'charm'],[7,'vanna']]){const [center,radius]=r[i];o[n]=center;o[n+'_low']=center===null?null:center-radius;o[n+'_high']=center===null?null:center+radius;}return o;})};if(!k||k.endsWith('_flow'))return null;return {label:seriesNames[k],rows:data.series[k].map(r=>{const o={date:r[0],next_session:r[1]};for(const [i,n] of [[5,'gamma'],[6,'charm'],[7,'vanna']]){const [center,radius]=r[i];o[n]=center;o[n+'_low']=center-radius;o[n+'_high']=center+radius;}return o;})};},
    target:d=>{const k=exactKey(d);return !k||k==='SPY'||k.endsWith('_flow')?'':data.series[k].find(r=>r[0]===d)[1]}};
   if(publicForwardState!=='loading')initBase();
  }
@@ -3491,6 +3497,65 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
    ok(Array.isArray(r[10])&&r[10].length<=3660&&r[10].every((v,j)=>n(v)&&v>0&&v<=3660&&(!j||v>r[10][j-1])));by.set(r[0],r);
   }
   if(prior)ok(keys(prior,Object.keys(next))&&Object.keys(next).filter(k=>k!=='rows').every(k=>JSON.stringify(prior[k])===JSON.stringify(next[k]))&&prior.rows.every(r=>JSON.stringify(by.get(r[0]))===JSON.stringify(r)));
+ }
+
+ // Rate repricing is a distinct, optional conditional source. Frozen signed rows remain untouched.
+ function rateLabel(row){
+  const n=(row[4]*100).toLocaleString('lt-LT',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return n+' % · '+(row[1]==='strict_prior_date'?'ankstesnės dienos palūkanų kontekstas':'vieną dieną senesnė prielaida');
+ }
+ function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+ function validateRates(p,prior){
+  const ok=b=>{if(!b)throw Error('Invalid SPY rate overlay')},n=Number.isSafeInteger,usd=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<Number.MAX_SAFE_INTEGER;
+  ok(p&&Object.keys(p).sort().join(',')==='generation_start,group_unit_usd,kind,metrics,rows,schema_version,series,unit_usd'&&p.kind==='public_spy_rate_repricing'&&p.schema_version===1&&p.series==='SPY'&&p.generation_start===groupStart.SPY&&p.unit_usd===1&&p.group_unit_usd===10000&&same(p.metrics,spyMetrics)&&Array.isArray(p.rows)&&p.rows.length>0&&p.rows.length<=5000);
+  for(const [i,row] of p.rows.entries()){
+   ok(Array.isArray(row)&&row.length===7);const [d,mode,obs,vintage,rate,s,g]=row;
+   ok(validDay(d)&&validDay(obs)&&validDay(vintage)&&obs<=vintage&&usd(rate)&&Math.abs(rate)<1&&(!i||d>p.rows[i-1][0])&&['strict_prior_date','one_calendar_day_stale_sensitivity'].includes(mode)&&(Date.parse(d)-Date.parse(vintage))/86400000===(mode==='strict_prior_date'?1:2));
+   validateSpy({schema_version:1,kind:'public_spy_signed_daily_model',series:'SPY',generation_start:p.generation_start,unit_usd:1,metrics:p.metrics,rows:[s]},null);
+   ok(s[0]===d&&s[2]===true&&s[3][2]>0&&Array.isArray(g)&&g[0]===d);
+   const period=d.slice(0,7)+'-w'+(Math.floor((Number(d.slice(8))-1)/7)+1);
+   ok(validLevelPartition({schema_version:1,kind:'public_daily_strike_expiry_groups',series:'SPY',generation_start:p.generation_start,period,unit_usd:10000,metrics:p.metrics,rows:[g]},{series:'SPY',period,dates:[d]}));
+   for(const a of g.slice(2)){
+    ok(a.reduce((sum,v)=>sum+v[1],0)===s[1]&&a.every(v=>v.slice(2).every(t=>(t[0]===null)===(t[1]===null))));
+    for(let k=0;k<7;k++){
+     const present=a.filter(v=>v[k+2][0]!==null),v=s[k+3];
+     ok(present.length<=v[2]&&v[2]<=present.reduce((sum,r)=>sum+r[1],0));
+     for(let j=0;j<2;j++)ok(v[j]===null?present.length===0:present.length>0&&Math.abs(present.reduce((sum,r)=>sum+r[k+2][j],0)*10000-v[j])<=5000*present.length+0.02);
+    }
+   }
+   ok(same(g[3].map(v=>(Date.parse(v[0])-Date.parse(d))/86400000),s[10]));
+  }
+  if(prior){const by=new Map(p.rows.map(r=>[r[0],r]));ok(prior.rows.every(r=>same(by.get(r[0]),r)));}
+ }
+ function effectiveRate(day){
+  const rr=rateData?.rows.find(r=>r[0]===day),old=spyData?.rows.find(r=>r[0]===day);
+  if(!rr||!old||old[2]||!old.slice(3,10).every(a=>same(a,[null,null,0,false]))||rr[5][1]!==old[1]||!same(rr[5][10],old[10]))return null;
+  const e=detailEntry(day,'SPY'),part=e&&levelCache.get(e.sha256),g=part?.rows.find(r=>r[0]===day);
+  if(!g||!g.slice(2).every((a,j)=>same(a.map(v=>v.slice(0,2)),rr[6][j+2].map(v=>v.slice(0,2)))&&a.every(v=>v.slice(2).every(t=>same(t,[null,null])))))return null;
+  return rr;
+ }
+ function spyDisplayRows(benchmarkDate=null){
+  return (spyData?.rows||[]).map(r=>{const rr=effectiveRate(r[0]);return rr&&(!benchmarkDate||rr[1]==='strict_prior_date'||r[0]===benchmarkDate)?rr[5]:r;});
+ }
+ function requestRateLevels(){
+  if(exactKey(date.value)!=='SPY'||!rateData)return;
+  // Rate overlays are sparse and loaded on demand, only for the selected history prefix.
+  for(const r of rateData.rows.filter(r=>r[0]<=date.value).slice(-30))requestLevel(r[0],'SPY');
+ }
+ function refreshRateDisplay(){
+  if(exactKey(date.value)!=='SPY')return;
+  show(date.value);
+  if(typeof renderGreekBenchmark==='function')renderGreekBenchmark({date:date.value});
+ }
+ async function refreshRates(){
+  if(ratePending)return;ratePending=true;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+   const r=await fetch('data/spy-rate-repricing.json',{cache:'no-cache',signal:controller.signal});
+   if(!r.ok)throw Error('fetch');const raw=await r.text();if(raw.length>900000)throw Error('size');
+   const p=JSON.parse(raw);validateRates(p,ratePrior);rateData=p;ratePrior=p;
+  }catch{rateData=null;}
+  finally{clearTimeout(timeout);ratePending=false;refreshRateDisplay();}
  }
  async function refreshSpy(){
   if(spyPending)return;spyPending=true;
@@ -3519,9 +3584,9 @@ fetch('data/flows.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('HTTP 
    state.textContent=data?'Atnaujinti nepavyko. Rodoma paskutinė gauta suvestinė. Paskutinė patikra: '+lastCheck:'Bandysime dar kartą.';
   }finally{clearTimeout(timeout);pending=false}
  }
- visible();refresh();refreshSpy();
- setInterval(()=>{if(!document.hidden){refresh();refreshSpy();refreshLevelIndex();}},300000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();refreshSpy();refreshLevelIndex();}});
+ visible();refresh();refreshSpy();refreshRates();
+ setInterval(()=>{if(!document.hidden){refresh();refreshSpy();refreshRates();refreshLevelIndex();}},300000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();refreshSpy();refreshRates();refreshLevelIndex();}});
 })();</script><script>(()=>{const validate=(next,prior)=>{
  const ok=b=>{if(!b)throw Error('Invalid public strategy aggregate')};
  const keys=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===k.slice().sort().join(',');
