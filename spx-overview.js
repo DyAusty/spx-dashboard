@@ -239,6 +239,14 @@
   const s=dayCache.get(r[0]),k=anchorKeyCache.get(r[0]);if(!validAnchorKeys(k,r,s)||anchorGridCache.has(r[0])||anchorGridPending.has(r[0])||Date.now()-(anchorGridFailed.get(r[0])||0)<300000)return;
   anchorGridPending.add(r[0]);fetchJSON('data/spx-anchor-expiry-levels/'+r[0]+'.json').then(p=>{if(!validAnchorGrid(p,r,s,k))throw Error('anchor expiry grid');anchorGridCache.set(r[0],p);}).catch(()=>anchorGridFailed.set(r[0],Date.now())).finally(()=>{anchorGridPending.delete(r[0]);if(selected()===r[0])render();});
  }
+ function anchorGexPair(r){
+  // The aggregate card is independent of the selected map metric. Only the
+  // already verified exact-date common-SPX grid may replace an incompatible
+  // daily GEX display; leave the original historical daily row untouched.
+  if(r[4]!=='incompatible')return null;
+  const s=dayCache.get(r[0]),k=anchorKeyCache.get(r[0]),p=anchorGridCache.get(r[0]);
+  return validAnchorGrid(p,r,s,k)?s.basis.gex_usd.slice():null;
+ }
  function anchorGridDoc(r,metric){
   const s=dayCache.get(r[0]),k=anchorKeyCache.get(r[0]),p=anchorGridCache.get(r[0]);if(metric>1||!validAnchorGrid(p,r,s,k))return null;
   const pair=v=>v.map(x=>x/10000),missing=()=>[[null,null],[null,null],[null,null],[null,null]];
@@ -269,7 +277,7 @@
  }
  function positionMap(d,r,k){
   const svg=q('map');q('map-title').textContent='Pozicijų žemėlapis · '+labels[k];
-  if(!d){svg.innerHTML='';svg.setAttribute('hidden','');q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
+  if(!d){svg.innerHTML='';delete svg.dataset.mapDate;delete svg.dataset.mapBasis;svg.setAttribute('hidden','');q('map-note').hidden=false;q('map-note').textContent='N/A · dar nėra tikslaus galiojimų ir strike pjūvio.';return;}
   svg.removeAttribute('hidden');svg.dataset.mapDate=r[0];svg.dataset.mapBasis=d.coverage==='anchor'?'anchor':d.coverage==='matched'?'combined':'standard';
   const j=d.expiries.findIndex(e=>e[0]===target()),start=j>=8?Math.min(j-4,d.expiries.length-8):0,ex=d.expiries.slice(Math.max(start,0),Math.max(start,0)+8);
   const xmap=ex.map(e=>new Map(e[8].map(x=>[x[0],x[k+2]]))),strikeSet=[...new Set(ex.flatMap(e=>e[8].map(x=>x[0])))].sort((a,b)=>Math.abs(a-r[1])-Math.abs(b-r[1])).slice(0,61).sort((a,b)=>b-a);
@@ -299,8 +307,9 @@
   for(const o of baseEl.options)o.textContent=o.value;
   const r=rows.find(x=>x[0]===selected());if(!r){q('coverage').textContent='N/A · nėra šios SPX datos';q('day-chart').innerHTML='';q('day-title').textContent='Dienos vaizdas';q('day-readout').textContent='N/A';q('day-controls').hidden=true;q('day-legend').textContent='';q('day-overnight').textContent='';q('day-overnight').hidden=true;q('total').replaceChildren();for(const k of ['price-chart','expiry-chart','history-chart','map'])q(k).innerHTML='';q('selected').textContent='N/A';q('strike-list').replaceChildren();return;}
   request(r);const d=doc(r),k=metric(),i=rows.indexOf(r),prefix=rows.slice(Math.max(0,i-29),i+1);if(!d){requestKeys(r);requestRootGrid(r);}const mapDoc=d||anchorGridDoc(r,k)||rootGridDoc(r);requestAnchorKeys(r);requestAnchorGrid(r);
-  q('coverage').textContent=r[0]+(r[4]==='matched'?'':r[4]==='single'?' · nepilna aprėptis 1/2':' · nesuderinta kainos bazė · Greeks N/A');q('price-value').textContent=fmt(r[1]);price(prefix,r,d);renderDay(r);positionMap(mapDoc,r,k);
-  cards(q('total'),[['Bendras GEX',m(r[6][0])+' mln. USD',r[6][1]===null?'':('± '+m(r[6][1]))],['Hedge · kitos sesijos scenarijus',m(r[11][0])+' mln. USD','SPX +1 % · IV +1 p. p.']]);
+  const anchorGex=anchorGexPair(r),gex=anchorGex||r[6];
+  q('coverage').textContent=r[0]+(r[4]==='matched'?'':r[4]==='single'?' · nepilna aprėptis 1/2':anchorGex?' · GEX/DEX':' · nesuderinta kainos bazė · Greeks N/A');q('price-value').textContent=fmt(r[1]);price(prefix,r,d);renderDay(r);positionMap(mapDoc,r,k);
+  cards(q('total'),[['Bendras GEX',m(gex[0])+' mln. USD',gex[1]===null?'':('± '+m(gex[1]))],['Hedge · kitos sesijos scenarijus',m(r[11][0])+' mln. USD','SPX +1 % · IV +1 p. p.']]);
   q('expiry-title').textContent='Būsimi galiojimai · '+labels[k];const ex=mapDoc?.expiries||[],points=ex.map(e=>[e[0],e[k+2][0]===null?null:e[k+2][0]/100]),j=points.findIndex(e=>e[0]===target()),start=j>=10?Math.min(j-5,points.length-10):0,shown=points.slice(Math.max(0,start),Math.max(0,start)+10);
   q('expiry-note').textContent='Pozicijos pagal '+r[0]+', ne ateities rinkos duomenys.';bars(q('expiry-chart'),shown,target(),'cs-expiry');q('expiry-range').textContent=shown.length?shown[0][0]+' – '+shown.at(-1)[0]+' · '+shown.length+'/'+points.length+' galiojimų · mln. USD. Bakstelėk datą.':'N/A · šiai dienai tiksli galiojimų išklotinė dar nepaskelbta.';
   strike(mapDoc,r,k);bars(q('history-chart'),prefix.map(x=>[x[0],x[k+6][0]===null?null:x[k+6][0]/1e6]),r[0],'cs-day');q('history-meta').textContent='Bendra '+labels[k]+' būsena · '+prefix[0][0]+' – '+r[0]+' · '+prefix.length+' ses. · mln. USD';
